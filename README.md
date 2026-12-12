@@ -8,7 +8,9 @@ The toolkit uses a configuration-driven architecture with reusable execution ste
 
 - Windows 11.
 - Windows PowerShell 5.1.
-- Administrator privileges.
+- Administrator privileges for tools that require elevation.
+- WinGet (Windows Package Manager) for application download and installation.
+- Windows Forms and System.Drawing for standalone graphical applications.
 - Microsoft Defender and PrintManagement components for their respective tools.
 - PrintBRM for printer configuration backup and restoration.
 
@@ -88,6 +90,56 @@ Automated antivirus disabling is not included.
 
 Windows may restart the update service when required.
 
+### Application Download and Installation
+
+- Generate software lists from the WinGet catalogue.
+- Generate software lists from supported HTML software reports.
+- View WinGet version, installed applications and configured applications.
+- Search for selected or all configured applications.
+- Download selected or all configured applications.
+- Install selected or all configured applications.
+- Open the download folder.
+
+Software lists and download locations are configurable. The WinGet
+and HTML software list generators are standalone graphical applications
+accessible from the tool menu.
+
+### File Management
+
+#### Duplicate Removal Tool
+
+- Scan files for duplicates using file size and content hashes.
+- Review and select duplicate files before removal.
+- Move selected duplicates to a configured backup location.
+- Optionally compress duplicate backups into ZIP archives.
+- Restore files using supported restore manifests, archives or legacy backup folders.
+- Retain existing files during restoration rather than overwrite them.
+
+#### File Copy Tool
+
+- Browse to a source directory and select files and folders using a checkbox tree.
+- Browse to a destination directory or create a folder within the Browse dialog.
+- Select all files and folders or clear the selection.
+- Preview selected files, destination paths and total size.
+- Preserve the directory structure relative to the source location.
+- Skip existing files, overwrite existing files or copy newer files.
+- Optionally verify copied files using SHA-256.
+- View copy progress, cancel copying and review the results.
+- Open the destination folder.
+
+Copying between different directories on the same drive is supported.
+Path validation checks the selected source items and planned destination
+paths to prevent copying onto selected source files or into selected
+source directories. Linked and offline paths are excluded.
+
+Copies are staged in temporary files and size-checked before completion.
+Cancellation retains completed copies. Source files are not intentionally
+modified or deleted.
+
+The default source location is `%USERPROFILE%`. The default destination
+is empty and is selected using Browse. These generic defaults do not
+require a separate public configuration template.
+
 ## Menu Navigation
 
 Each tool provides the following standard options:
@@ -101,33 +153,87 @@ Option `0` in the main menu exits the toolkit.
 
 ```text
 WinPowershellTools/
+├── LICENSE
+├── README.md
 ├── Start-Tools.bat
 ├── ToolLoader.ps1
-├── README.md
+├── applications/
+│   ├── DuplicateRemovalTool/
+│   │   ├── DuplicateRemovalTool.bat
+│   │   ├── DuplicateRemovalTool.ps1
+│   │   ├── config/
+│   │   │   ├── FormLayout.json
+│   │   │   ├── PowerShellDuplicateRemovalTool.json
+│   │   │   └── ReviewFormLayout.json
+│   │   └── modules/
+│   │       ├── ArchiveUtils.psm1
+│   │       ├── ConfigUtils.psm1
+│   │       ├── DuplicateUtils.psm1
+│   │       ├── FileUtils.psm1
+│   │       ├── FormUtils.psm1
+│   │       ├── LoggingUtils.psm1
+│   │       ├── RestoreUtils.psm1
+│   │       └── ReviewUtils.psm1
+│   ├── FileCopyTool/
+│   │   ├── FileCopyTool.bat
+│   │   ├── FileCopyTool.ps1
+│   │   ├── config/
+│   │   │   └── FileCopyConfig.json
+│   │   └── modules/
+│   │       ├── CopyUtils.psm1
+│   │       ├── FileUtils.psm1
+│   │       ├── GuiUtils.psm1
+│   │       └── TreeUtils.psm1
+│   ├── GenerateSoftwareListHTML/
+│   │   ├── GenerateSoftwareListHTML.bat
+│   │   ├── GenerateSoftwareListHTML.ps1
+│   │   ├── config/
+│   │   │   └── SoftwareListConfig.json
+│   │   └── modules/
+│   │       ├── CatalogueUtils.psm1
+│   │       ├── GuiUtils.psm1
+│   │       ├── HtmlUtils.psm1
+│   │       └── SoftwareListUtils.psm1
+│   └── GenerateSoftwareListWinGet/
+│       ├── GenerateSoftwareListWinGet.bat
+│       ├── GenerateSoftwareListWinGet.ps1
+│       ├── config/
+│       │   └── SoftwareListConfig.json
+│       └── modules/
+│           ├── CatalogueUtils.psm1
+│           ├── GuiUtils.psm1
+│           └── SoftwareListUtils.psm1
 ├── config/
+│   ├── DownloadsConfig.json
+│   ├── FileManagementConfig.json
 │   ├── PrintersConfig.json
 │   ├── SecurityConfig.json
 │   └── WindowsUpdatesConfig.json
 ├── constants/
+│   ├── DownloadsConstants.psd1
+│   ├── FileManagementConstants.psd1
 │   ├── PrintersConstants.psd1
 │   ├── SecurityConstants.psd1
 │   └── WindowsUpdatesConstants.psd1
 ├── doc/
+│   ├── DownloadsDoc.json
+│   ├── FileManagementDoc.json
 │   ├── PrintersDoc.json
 │   ├── SecurityDoc.json
 │   └── WindowsUpdatesDoc.json
 └── modules/
-    ├── SystemUtils.psm1
     ├── DisplayUtils.psm1
+    ├── DownloadsUtils.psm1
     ├── FileUtils.psm1
     ├── JsonUtils.psm1
-    ├── ZipUtils.psm1
-    ├── ServiceUtils.psm1
-    ├── RegistryUtils.psm1
-    ├── StateMachineUtils.psm1
     ├── PrintersUtils.psm1
+    ├── RegistryUtils.psm1
     ├── SecurityUtils.psm1
-    └── WindowsUpdatesUtils.psm1
+    ├── ServiceUtils.psm1
+    ├── StateMachineUtils.psm1
+    ├── SystemUtils.psm1
+    ├── WindowsUpdatesUtils.psm1
+    └── ZipUtils.psm1
 ```
 
 ## Architecture
@@ -151,7 +257,7 @@ hardcoded backup locations.
 Each tool has a corresponding PowerShell data file in
 the `constants` directory.
 
-All constants files use the following structure:
+Tool constants files use the following common structure:
 
 | Section | Purpose |
 |---|---|
@@ -160,9 +266,10 @@ All constants files use the following structure:
 | CONFIG_PATH | Editable configuration file |
 | CONFIG_DOC | Configuration documentation |
 | REQUIRES_ADMIN | Administrator requirement |
-| MODULE | Specialist utility module |
+| MODULE | Specialist utility module, when required |
 | VALIDATION_CONFIG | Configuration validation rules |
 | CONFIG | Fixed configuration constants |
+| DERIVED_PATHS | Constructed paths, when required |
 | DEPENDENCIES | Required commands |
 | STATUS_FN_CONFIG | Menu status function |
 | ACTIONS | Menu actions and confirmations |
@@ -188,7 +295,7 @@ Example:
 }
 ```
 
-Common configuration fields:
+Common backup configuration fields:
 
 | Field | Description |
 |---|---|
@@ -202,6 +309,19 @@ Windows Updates also provides:
 |---|---|
 | service_timeout | Service operation timeout in seconds, integer 1 to 300 |
 
+Application Download and Installation provides:
+
+| Field | Description |
+|---|---|
+| download_location | Base download directory |
+| download_folder | Application download folder |
+| software_list_location | Directory containing software lists |
+| menu_width | Console menu width |
+| install | Enable installation |
+| silent_install | Request silent installation |
+
+File Management uses `menu_width` for its console menu.
+
 Configuration values are validated and combined with the
 fixed configuration constants before tool execution.
 
@@ -210,6 +330,7 @@ Supported validation types:
 - DirectoryPath
 - FolderName
 - Integer
+- Boolean
 
 Directory paths support Windows environment variables,
 local drives and accessible network shares.
@@ -317,6 +438,23 @@ constants.
 
 Native PowerShell commands are preferred wherever practical.
 
+### Standalone Applications
+
+Standalone graphical applications are stored in the `applications`
+directory. Each application has its own PowerShell entry point,
+BAT launcher, JSON configuration and utility modules.
+
+| Application | Purpose |
+|---|---|
+| DuplicateRemovalTool | Duplicate file detection, review, backup and restoration |
+| FileCopyTool | Selective file and folder copying |
+| GenerateSoftwareListWinGet | Generate software lists from the WinGet catalogue |
+| GenerateSoftwareListHTML | Generate software lists from supported HTML reports |
+
+Applications can be launched from their associated tool menu or
+through their individual BAT launchers. Application-specific settings
+are maintained within each application's `config` directory.
+
 ## Adding a New Tool
 
 Add the following files:
@@ -339,6 +477,10 @@ Follow the structure of an existing tool.
 
 The loader discovers new tool definitions automatically.
 No changes to ToolLoader.ps1 are required.
+
+For a standalone application, follow the structure of an existing
+application and register its launcher in the associated tool constants
+and execution pipeline.
 
 ## Coding Conventions
 
@@ -499,6 +641,10 @@ will complete successfully.
 Test administrative operations on a disposable Windows
 virtual machine before using them on production computers.
 
+Standalone graphical applications require separate runtime testing.
+Test file copying, duplicate removal and restoration using disposable
+files before operating on important data.
+
 ## Limitations
 
 - Windows PowerShell 5.1 runtime testing is required.
@@ -526,6 +672,14 @@ virtual machine before using them on production computers.
 - Mapped network drives may not be available within an
   elevated PowerShell session.
 - Filesystem reparse points are rejected by path validation.
+- File Copy Tool excludes offline files and linked paths.
+- File Copy Tool copies ordinary file contents and last-write timestamps,
+  not NTFS permissions, alternate data streams or other backup metadata.
+- Existing-file replacement in File Copy Tool requires filesystem support
+  for Windows File.Replace.
+- Large directory previews and optional hash verification may take time.
+- WinGet operations depend on package availability and installer behaviour.
+- HTML software list generation depends on the configured report format.
 - Administrator elevation remains subject to the machine's
   PowerShell execution policy.
 
@@ -541,3 +695,8 @@ Do not execute untrusted modules or definitions.
 Do not include credentials, API keys, private network
 information, generated backups or private machine-specific
 configuration in the public repository.
+
+The public Duplicate Removal Tool configuration should be populated
+from the generic template rather than the private working configuration.
+The File Copy Tool configuration can be published directly while its
+source and destination defaults remain generic.
