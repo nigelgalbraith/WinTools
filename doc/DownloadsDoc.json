@@ -1,22 +1,40 @@
+
 {
     "DESCRIPTION": {
         "general": {
-            "download_location": "Parent directory where application installers will be downloaded. Environment variables are supported.",
-            "download_folder": "Subfolder created inside the download location.",
-            "software_list_location": "Directory containing software list text files. Absolute paths and environment variables are supported. Only .txt files directly inside this directory are discovered. If no software lists are found, a warning is displayed and the operation is cancelled. If one software list is found, it is selected automatically. If multiple software lists are found, a selection menu is displayed. Each line in a software list contains one exact WinGet package ID. Blank lines, duplicate entries and lines beginning with # are ignored. Selecting ALL applications applies only to the selected software list.",
-            "menu_width": "Width of the tool menu. Valid range is 40 to 160.",
+            "download_path": "Directory where application installers will be downloaded. Absolute paths and environment variables are supported. The directory must exist.",
+            "software_list_location": "Directory containing software list files. Absolute paths and environment variables are supported. Only matching files directly inside this directory are discovered.",
+            "menu_width": "Preferred width of the tool menu.",
             "install": "Globally enables or disables application installation. Search and download operations remain available when false.",
             "silent_install": "Enables silent application installation where supported by the installer."
+        },
+
+        "software_lists": {
+            "file_extension": "File extension used to discover software list files. Each line contains one exact WinGet package ID. Blank lines and duplicate entries are ignored. Selecting ALL applications applies only to the selected software list.",
+            "comment_prefix": "Prefix identifying comment lines that are ignored when reading software lists."
+        },
+
+        "winget": {
+            "source": "WinGet package repository used when searching, downloading and installing applications."
         }
     },
+
     "EXAMPLE": {
         "general": {
-            "download_location": "%USERPROFILE%\\Downloads",
-            "download_folder": "Applications",
+            "download_path": "%USERPROFILE%\\Downloads\\Applications",
             "software_list_location": "%USERPROFILE%\\Downloads\\Applications\\SoftwareLists",
             "menu_width": 60,
             "install": true,
             "silent_install": false
+        },
+
+        "software_lists": {
+            "file_extension": ".txt",
+            "comment_prefix": "#"
+        },
+
+        "winget": {
+            "source": "winget"
         }
     }
 }

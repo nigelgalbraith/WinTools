@@ -1,8 +1,18 @@
+
 {
     "general": {
         "backup_location": "%USERPROFILE%\\Desktop",
         "backup_folder": "WindowsUpdateBackups",
-        "menu_width": 60,
-        "service_timeout": 30
+        "menu_width": 60
+    },
+
+    "service": {
+        "timeout": 30
+    },
+
+    "configuration_backup": {
+        "backup_prefix": "WindowsUpdateState",
+        "extension": ".json",
+        "filter": "*.json"
     }
 }

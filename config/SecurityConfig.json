@@ -1,7 +1,14 @@
+
 {
     "general": {
         "backup_location": "%USERPROFILE%\\Desktop",
         "backup_folder": "SecurityBackups",
         "menu_width": 60
+    },
+
+    "configuration_backup": {
+        "backup_prefix": "WindowsSecurityState",
+        "extension": ".json",
+        "filter": "*.json"
     }
 }

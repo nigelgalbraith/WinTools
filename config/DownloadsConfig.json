@@ -1,10 +1,19 @@
+
 {
     "general": {
-        "download_location": "%USERPROFILE%\\Downloads",
-        "download_folder": "Applications",
+        "download_path": "%USERPROFILE%\\Downloads\\Applications",
         "software_list_location": "%USERPROFILE%\\Downloads\\Applications\\SoftwareLists",
         "menu_width": 60,
         "install": true,
         "silent_install": false
+    },
+
+    "software_lists": {
+        "file_extension": ".txt",
+        "comment_prefix": "#"
+    },
+
+    "winget": {
+        "source": "winget"
     }
 }

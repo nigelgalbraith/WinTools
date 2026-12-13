@@ -1,12 +1,10 @@
+
 {
     "DESCRIPTION": {
-        "general": {
-            "menu_width": "Width of the tool menu. Valid range is 40 to 160."
-        }
+        "menu_width": "Preferred width of the tool menu."
     },
+
     "EXAMPLE": {
-        "general": {
-            "menu_width": 60
-        }
+        "menu_width": 60
     }
 }
