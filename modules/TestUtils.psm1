@@ -16,23 +16,34 @@ function Get-TestPipelineNames {
         throw 'No tool definitions selected.'
     }
     foreach ($tool in ($Tools | Sort-Object -Unique)) {
-        Assert-SafeFileName -Name $tool
-        $path = Join-Path (Join-Path $Root 'constants') $tool
-        $definition = Import-ToolDefinition `
-            -Path $path `
-            -RequiredConstants $RequiredConstants
-        if ($definition.PIPELINE_STATES -isnot [hashtable]) {
-            throw "PIPELINE_STATES must be a hashtable: $tool"
+        try {
+            Assert-SafeFileName -Name $tool
+            $path = Join-Path (Join-Path $Root 'constants') $tool
+            $definition = Import-ToolDefinition `
+                -Path $path `
+                -RequiredConstants $RequiredConstants
+            if ($definition.PIPELINE_STATES -isnot [hashtable]) {
+                throw "PIPELINE_STATES must be a hashtable: $tool"
+            }
+            $states = @($definition.PIPELINE_STATES.Keys | Sort-Object)
+            if ($states.Count -eq 0) {
+                throw "No pipeline states defined: $tool"
+            }
+            foreach ($state in $states) {
+                [PSCustomObject]@{
+                    Tool           = $tool
+                    Pipeline       = $state
+                    Name           = "$tool - $state"
+                    DiscoveryError = $null
+                }
+            }
         }
-        $states = @($definition.PIPELINE_STATES.Keys | Sort-Object)
-        if ($states.Count -eq 0) {
-            throw "No pipeline states defined: $tool"
-        }
-        foreach ($state in $states) {
+        catch {
             [PSCustomObject]@{
-                Tool     = $tool
-                Pipeline = $state
-                Name     = "$tool - $state"
+                Tool           = $tool
+                Pipeline       = $null
+                Name           = "$tool - DEFINITION ERROR"
+                DiscoveryError = $_.Exception.Message
             }
         }
     }
@@ -64,6 +75,9 @@ function Test-PipelineStructures {
             if ($pipeline.Tool -isnot [string] -or $pipeline.Tool -notin $Tools) {
                 throw 'Invalid pipeline tool selection.'
             }
+            if ($pipeline.DiscoveryError) {
+                continue
+            }
             if ($pipeline.Pipeline -isnot [string] -or [string]::IsNullOrWhiteSpace($pipeline.Pipeline)) {
                 throw 'Invalid pipeline state selection.'
             }
@@ -78,15 +92,29 @@ function Test-PipelineStructures {
         $comprehensive = -not $selectedOnly
         $detail = ''
         if ($selectedOnly) {
+            $selected = @(
+                $Pipelines | Where-Object { $_.Tool -eq $tool }
+            )
+            if ($selected.Count -eq 0) {
+                continue
+            }
+            $discoveryFailures = @(
+                $selected | Where-Object { $_.DiscoveryError }
+            )
+            if ($discoveryFailures.Count -gt 0) {
+                [PSCustomObject]@{
+                    Tool     = $tool
+                    Pipeline = 'DEFINITION'
+                    Status   = 'FAIL'
+                    Detail   = $discoveryFailures[0].DiscoveryError
+                }
+                continue
+            }
             $states = @(
-                $Pipelines |
-                    Where-Object { $_.Tool -eq $tool } |
+                $selected |
                     ForEach-Object { $_.Pipeline } |
                     Sort-Object -Unique
             )
-            if ($states.Count -eq 0) {
-                continue
-            }
         }
         try {
             Assert-SafeFileName -Name $tool

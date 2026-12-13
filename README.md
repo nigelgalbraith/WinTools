@@ -201,34 +201,40 @@ An UNUSED result does not establish that a function can safely be removed.
 ### Pipeline Tests
 
 - Select individual tool definitions or all configured definitions.
-- Select individual pipeline states from a selected tool definition.
 - Automatically discover available pipeline states.
+- Select an individual pipeline or all available pipelines.
 - Load tool constants.
 - Validate application configuration.
 - Load required utility modules.
 - Validate tool definitions.
 - Validate reusable pipeline steps.
-- Validate individual pipeline states.
+- Validate selected pipeline states.
 - Display individual validation results.
 - Display definition, pipeline and failure totals.
 - Report skipped pipeline states when preparation fails.
+- Preserve individual tool discovery failures without stopping discovery of remaining tools.
 
-The Pipeline Tests menu provides:
+The Pipeline Tests utility provides a single Run tests action.
 
-| Option | Description |
-|---|---|
-| Run all pipelines | Validate all pipeline states and reusable steps for an individual tool or all configured tools |
-| Run selected pipelines | Select one tool and validate an individual pipeline or all its pipeline states |
+The existing target selection functionality provides individual and ALL selections for both tool definitions and pipeline states.
 
-Pipeline names are discovered automatically from the selected constants file.
+Pipeline names are discovered automatically from the selected constants files.
+
+Each discovered pipeline retains its associated tool definition so that identically named pipeline states remain distinguishable.
+
+Tool definitions that cannot be loaded during pipeline discovery produce selectable DEFINITION ERROR entries.
+
+Selecting ALL pipelines includes these definition errors in the validation results.
+
+Discovery failures do not prevent remaining valid tool definitions from being discovered.
+
+Selecting every pipeline belonging to a tool also independently validates all reusable pipeline steps belonging to that tool.
+
+Selecting an individual pipeline validates its associated execution steps without independently validating unrelated reusable steps, unless that pipeline represents the tool's entire pipeline collection.
+
+General tool-definition validation is performed for each tool whose pipelines are selected.
 
 New pipeline states do not require changes to the testing utility or testing configuration.
-
-Comprehensive validation independently checks all reusable pipeline steps.
-
-Selected pipeline validation checks the steps belonging to the selected pipeline states.
-
-General tool-definition validation is performed in both modes.
 
 Pipeline tests perform structural validation without executing administrative application pipelines.
 
@@ -239,7 +245,7 @@ Validation statuses:
 | Status | Description |
 |---|---|
 | PASS | Structural validation completed successfully |
-| FAIL | A validation or preparation error was detected |
+| FAIL | A discovery, validation or preparation error was detected |
 | SKIPPED | Validation could not proceed because a prerequisite failed |
 
 Failed or skipped validation results prevent a successful overall test result.
@@ -462,7 +468,7 @@ Pipeline Tests provides:
 |---|---|
 | constants_modules | Tool definitions available for validation |
 
-Individual pipeline names are discovered from the selected tool definition and are not stored in TestsConfig.json.
+Individual pipeline names are discovered from the selected tool definitions and are not stored in TestsConfig.json.
 
 Configuration values are validated and combined with fixed configuration constants before tool execution.
 
@@ -505,7 +511,7 @@ Documentation uses a consistent nested structure:
 ```
 
 - DESCRIPTION documents the available configuration fields.
-- EXAMPLE provides example configuration values.
+- EXAMPLE provides valid example configuration values.
 
 Configuration documentation is available through the standard `H` menu option.
 
@@ -717,6 +723,8 @@ Target selection supports:
 
 The loader coordinates initial target selection using shared display functions.
 
+The existing AllLabel field enables selection of all available targets without requiring a separate menu action or execution pipeline.
+
 Additional target preparation functions are unnecessary when existing commands can provide the required targets directly.
 
 
@@ -724,9 +732,9 @@ Additional target preparation functions are unnecessary when existing commands c
 
 Additional selections may be implemented as execution steps within an application pipeline.
 
-The Pipeline Tests utility uses this approach to select individual pipeline states after selecting a tool definition.
+The Pipeline Tests utility uses this approach to select pipeline states after selecting one or all tool definitions.
 
-The first step discovers the available pipeline names:
+The first step discovers the available pipeline targets:
 
 ```powershell
 'GET_PIPELINE_NAMES' = @{
@@ -742,7 +750,20 @@ The first step discovers the available pipeline names:
 }
 ```
 
-The next step uses the shared target selection function:
+Each discovered target contains:
+
+| Property | Purpose |
+|---|---|
+| Tool | Associated constants filename |
+| Pipeline | Pipeline state name, or null when discovery fails |
+| Name | Combined display name |
+| DiscoveryError | Discovery failure details, or null when discovery succeeds |
+
+When an individual tool definition cannot be loaded, a DEFINITION ERROR target is returned instead of its pipeline states.
+
+Discovery continues for the remaining selected tool definitions.
+
+The next step uses the existing shared target selection function:
 
 ```powershell
 'SELECT_PIPELINES' = @{
@@ -752,6 +773,7 @@ The next step uses the shared target selection function:
         'Title' = '@config.PipelineSelectionTitle'
         'Width' = '@config.MenuWidth'
         'Prompt' = '@config.PipelineSelectionPrompt'
+        'DisplayProperty' = 'Name'
         'AllLabel' = '@config.PipelineAllLabel'
     }
     'Output' = 'Store'
@@ -760,23 +782,44 @@ The next step uses the shared target selection function:
 }
 ```
 
-The selected values are passed explicitly to subsequent execution steps.
+The existing AllLabel functionality handles selection of all discovered targets, including definition errors.
 
-The complete selected pipeline testing workflow is:
+The selected values are passed explicitly to the validation step:
 
 ```powershell
-'RUN_SELECTED_TESTS' = @(
+'TEST_PIPELINE_STRUCTURES' = @{
+    'Command' = 'Test-PipelineStructures'
+    'Args' = @{
+        'Tools' = '@config.SelectedTools'
+        'Root' = '@config.Root'
+        'RequiredConstants' = '@config.RequiredConstants'
+        'ComputerName' = '@config.ComputerName'
+        'Pipelines' = '@config.SelectedPipelines'
+    }
+    'Output' = 'Store'
+    'Result' = 'TestResults'
+}
+```
+
+The complete testing workflow is:
+
+```powershell
+'RUN_TESTS' = @(
     'GET_PIPELINE_NAMES'
     'SELECT_PIPELINES'
-    'TEST_SELECTED_PIPELINE_STRUCTURES'
+    'TEST_PIPELINE_STRUCTURES'
     'SHOW_TEST_RESULTS'
     'CHECK_TEST_RESULTS'
 )
 ```
 
+Individual and ALL selections use the same pipeline state.
+
 Cancelling pipeline selection produces an empty selection and stops subsequent execution.
 
-The existing loader and state machine are reused without introducing testing-specific menu logic.
+Selected discovery errors are converted into failed definition results by the existing validation function.
+
+The existing loader, selection functions and state machine are reused without introducing testing-specific menu logic or duplicate execution pipelines.
 
 
 ### Utility Modules
@@ -1156,87 +1199,136 @@ Command argument validation does not guarantee valid runtime argument values, dy
 
 ### Pipeline Tests
 
-The Pipeline Tests utility allows individual or combined structural validation of configured tool definitions.
+The Pipeline Tests utility provides structural validation of configured tool definitions and selected pipeline states.
 
-Two validation workflows are available.
+A single Run tests action provides both individual and comprehensive validation through the existing target selection functionality.
 
 
-#### Run All Pipelines
+#### Testing Workflow
 
-1. Select Run all pipelines.
+1. Select Run tests.
 2. Select an individual tool definition or ALL tools.
-3. Validate the selected tool definitions.
-4. Independently validate their reusable pipeline steps.
-5. Validate every pipeline state belonging to the selected tools.
-6. Display results and summary.
-7. Check the overall validation result.
+3. Discover available pipeline targets from the selected definitions.
+4. Preserve any discovery failures as DEFINITION ERROR targets.
+5. Select an individual target or ALL pipelines.
+6. Report selected discovery failures and validate the associated loadable tool definitions.
+7. Validate the selected pipeline states and their execution steps.
+8. Independently validate all reusable steps for tools whose complete pipeline selection is included.
+9. Display results and summary.
+10. Check the overall validation result.
 
-This is the comprehensive structural validation workflow.
+Available selection combinations:
 
+| Tool Selection | Pipeline Selection | Validation |
+|---|---|---|
+| Individual tool | Individual pipeline | Selected pipeline and associated tool definition |
+| Individual tool | ALL pipelines | Comprehensive validation of the selected tool |
+| ALL tools | Individual pipeline | Selected pipeline and its associated tool definition |
+| ALL tools | ALL pipelines | Comprehensive validation of all configured tools |
+| Individual or ALL tools | DEFINITION ERROR | Report the selected tool discovery failure |
 
-#### Run Selected Pipelines
+All selection combinations use the same RUN_TESTS pipeline state.
 
-1. Select Run selected pipelines.
-2. Select an individual tool definition.
-3. Discover available pipeline names from the selected definition.
-4. Select an individual pipeline or ALL pipelines.
-5. Validate the selected tool definition.
-6. Validate the selected pipeline states and their execution steps.
-7. Display results and summary.
-8. Check the overall validation result.
+The existing Select-ToolTargets function handles individual and ALL selections.
 
-Individual pipeline selection requires exactly one tool definition.
+No separate menu action or validation pipeline is required for comprehensive testing.
 
-Unrelated reusable pipeline steps are not independently validated in this mode.
-
-Selecting ALL pipelines in this mode validates every pipeline state belonging to the selected tool, but does not independently check unused reusable step definitions.
-
-Use Run all pipelines for comprehensive validation of reusable step definitions.
+Unrelated reusable pipeline steps are not independently validated when only part of a tool's pipeline collection is selected.
 
 
 #### Pipeline Discovery
 
-Pipeline names are obtained automatically from the PIPELINE_STATES section of the selected constants file.
+Pipeline names are obtained automatically from the PIPELINE_STATES section of each selected constants file.
 
-Example printer pipeline names:
+Each discovered pipeline is associated with its originating constants filename.
+
+Example printer pipeline targets:
 
 ```text
-BACKUP_CONFIGURATION
-BACKUP_QUEUE
-CLEAR_QUEUE
-DISABLE
-ENABLE
-FOLDER
-FULL_RESET
-REMOVE_DRIVERS
-REMOVE_PRINTERS
-RESET_PRINTER_QUEUES
-RESET_SYSTEM
-RESTART
-RESTORE_CONFIGURATION
-RESTORE_QUEUE
-START
-STOP
-VIEW
-VIEW_ALL
-VIEW_DRIVERS
-VIEW_JOBS
-VIEW_PRINTERS
+PrintersConstants.psd1 - BACKUP_CONFIGURATION
+PrintersConstants.psd1 - BACKUP_QUEUE
+PrintersConstants.psd1 - CLEAR_QUEUE
+PrintersConstants.psd1 - DISABLE
+PrintersConstants.psd1 - ENABLE
+PrintersConstants.psd1 - FOLDER
+PrintersConstants.psd1 - FULL_RESET
+PrintersConstants.psd1 - REMOVE_DRIVERS
+PrintersConstants.psd1 - REMOVE_PRINTERS
+PrintersConstants.psd1 - RESET_PRINTER_QUEUES
+PrintersConstants.psd1 - RESET_SYSTEM
+PrintersConstants.psd1 - RESTART
+PrintersConstants.psd1 - RESTORE_CONFIGURATION
+PrintersConstants.psd1 - RESTORE_QUEUE
+PrintersConstants.psd1 - START
+PrintersConstants.psd1 - STOP
+PrintersConstants.psd1 - VIEW
+PrintersConstants.psd1 - VIEW_ALL
+PrintersConstants.psd1 - VIEW_DRIVERS
+PrintersConstants.psd1 - VIEW_JOBS
+PrintersConstants.psd1 - VIEW_PRINTERS
 ```
 
-Pipeline names are sorted for presentation.
+Pipeline targets are sorted by tool and pipeline name for presentation.
 
-The list reflects the current selected tool definition.
+When multiple tools are selected, their pipeline targets appear in the same selection menu.
+
+The originating constants filename distinguishes pipelines with identical state names.
+
+The existing ALL selection returns all available pipeline targets.
 
 Adding or removing pipeline states does not require changes to TestsConstants.psd1 or TestsConfig.json.
+
+
+#### Pipeline Discovery Failures
+
+Individual tool definitions may fail pipeline discovery because of:
+
+- Missing constants files.
+- Invalid PowerShell data file syntax.
+- Missing required constants.
+- Invalid PIPELINE_STATES definitions.
+- Empty pipeline state collections.
+- Other errors encountered while loading a tool definition.
+
+Discovery errors are handled independently for each selected tool.
+
+A failed definition produces a selectable DEFINITION ERROR target containing the original discovery error message.
+
+Example discovery results:
+
+```text
+PrintersConstants.psd1 - BACKUP_QUEUE
+PrintersConstants.psd1 - CLEAR_QUEUE
+SecurityConstants.psd1 - DEFINITION ERROR
+WindowsUpdatesConstants.psd1 - VIEW
+```
+
+The failure does not prevent discovery of the remaining selected tools.
+
+Selecting a DEFINITION ERROR target reports the corresponding discovery failure.
+
+Selecting ALL pipelines includes all discovered pipelines and definition error targets.
+
+Definition errors are recorded as FAIL results and included in the normal validation summary.
+
+Remaining selected valid tool definitions and pipelines continue to be validated.
+
+Pipeline states that could not be discovered are not included in pipeline totals because their names and quantities cannot be established.
+
+Discovery errors belonging to unselected targets are not included in the validation results.
+
+This error handling applies to pipeline discovery within the Pipeline Tests utility.
+
+Initial tool discovery performed by ToolLoader.ps1 is a separate operation and is not affected by this error-handling mechanism.
 
 
 #### Validation Functions
 
 | Function | Purpose |
 |---|---|
-| Get-TestPipelineNames | Discover pipeline state names from one tool definition |
-| Test-PipelineStructures | Coordinate comprehensive or selected structural validation |
+| Get-TestPipelineNames | Discover pipeline targets and preserve individual tool discovery failures |
+| Select-ToolTargets | Select individual or all available targets |
+| Test-PipelineStructures | Validate selected pipelines and associated tool definitions and report selected discovery failures |
 | Test-ToolDefinition | Validate general tool definitions and configuration references |
 | Test-PipelineStep | Validate an individual execution step |
 | Test-PipelineState | Resolve and validate the steps in a named pipeline state |
@@ -1252,11 +1344,13 @@ Application workflow remains defined in TestsConstants.psd1.
 
 Tool definitions and individual pipeline states are validated separately.
 
-Independent reusable pipeline step failures are reported during comprehensive validation.
+Independent reusable pipeline step failures are reported when all pipeline states belonging to a tool are selected.
 
-A preparation failure produces a failed definition result and skipped results for known pipeline states that could not be validated.
+A discovery failure produces a failed definition result when its corresponding target is selected.
 
-Each selected pipeline state receives its own validation result.
+A preparation failure produces a failed definition result and skipped results for known selected pipeline states that could not be validated.
+
+Each selected pipeline state receives its own validation result when its definition is available.
 
 Results are displayed separately from the validation operation.
 
@@ -1269,11 +1363,21 @@ PASS     DEFINITION
 PASS     BACKUP_QUEUE
 PASS     CLEAR_QUEUE
 PASS     RESTORE_QUEUE
+
+SecurityConstants.psd1
+------------------------------------------------------------
+FAIL     DEFINITION
+         PIPELINE_STATES must be a hashtable: SecurityConstants.psd1
+
+WindowsUpdatesConstants.psd1
+------------------------------------------------------------
+PASS     DEFINITION
+PASS     VIEW
 ```
 
 The summary distinguishes:
 
-- Tools selected.
+- Tools checked.
 - Tool definitions passed.
 - Tool definitions failed.
 - Reusable step failures.
@@ -1282,6 +1386,8 @@ The summary distinguishes:
 - Pipelines passed.
 - Pipelines failed.
 - Pipelines skipped.
+
+Failed tool definitions may limit the number of pipeline states that can be discovered and reported.
 
 Failed or skipped results prevent successful overall test completion.
 
@@ -1333,11 +1439,17 @@ Runtime testing should include:
 - Array configuration references.
 - Comprehensive pipeline validation.
 - Individual tool validation.
+- ALL tool selection.
 - Individual pipeline discovery.
 - Individual pipeline selection.
 - ALL pipeline selection.
+- Pipeline selection across multiple tools.
 - Cancellation during additional pipeline selection.
 - Individual pipeline validation reporting.
+- Individual tool discovery failure reporting.
+- Selection of DEFINITION ERROR targets.
+- Continued validation of valid tools following a discovery failure.
+- Overall validation failure when selected definition errors are present.
 - Backup creation and verification.
 - Backup prefix filtering.
 - Configurable backup filenames.
@@ -1381,7 +1493,10 @@ Runtime testing should include:
 - WinGet operations depend on source availability and installer support.
 - Static function analysis cannot detect every runtime invocation.
 - Comment-based function documentation depends on available source documentation.
-- Selected pipeline testing does not independently validate unrelated reusable steps.
+- Partial pipeline selection does not independently validate unrelated reusable steps.
+- Pipeline states cannot be individually discovered or validated when their tool definition cannot be loaded.
+- Pipeline discovery failures are handled within the Pipeline Tests utility but do not change initial loader discovery behaviour.
+- Initial loader discovery errors may prevent access to the Pipeline Tests utility.
 - Structural validation does not establish complete pipeline data-flow correctness.
 - Structural validation does not guarantee successful runtime execution.
 
