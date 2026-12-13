@@ -1,43 +1,26 @@
-
 {
     "FIXED_FIELDS": [
         "general",
         "general.backup_location",
         "general.backup_folder",
-        "general.menu_width",
-        "configuration_backup",
-        "configuration_backup.backup_prefix",
-        "configuration_backup.extension",
-        "configuration_backup.filter"
+        "general.menu_width"
     ],
     "EDITABLE_FIELDS": [
         "general.backup_location.<VALUES>",
         "general.backup_folder.<VALUES>",
-        "general.menu_width.<VALUES>",
-        "configuration_backup.backup_prefix.<VALUES>",
-        "configuration_backup.extension.<VALUES>",
-        "configuration_backup.filter.<VALUES>"
+        "general.menu_width.<VALUES>"
     ],
     "EXAMPLE": {
         "general": {
             "backup_location": "%USERPROFILE%\\Desktop",
             "backup_folder": "SecurityBackups",
             "menu_width": 60
-        },
-        "configuration_backup": {
-            "backup_prefix": "WindowsSecurityState",
-            "extension": ".json",
-            "filter": "*.json"
         }
     },
     "DESCRIPTION": {
         "general": "Required application settings for this tool.",
         "general.backup_location": "Absolute filesystem directory path in which the backup folder is created. Supports environment variables, local drives and accessible network shares.",
         "general.backup_folder": "Single folder name beneath the configured backup location. Stores Microsoft Defender and SmartScreen configuration backups. Existing backups are retained.",
-        "general.menu_width": "Console menu width, integer 40 to 160.",
-        "configuration_backup": "Security configuration backup settings.",
-        "configuration_backup.backup_prefix": "Filename prefix used when creating security configuration backups.",
-        "configuration_backup.extension": "Filename extension for security configuration backups. Defaults to .json.",
-        "configuration_backup.filter": "Filename filter used when discovering existing security configuration backups. Must match the configured backup extension."
+        "general.menu_width": "Console menu width, integer 40 to 160."
     }
 }

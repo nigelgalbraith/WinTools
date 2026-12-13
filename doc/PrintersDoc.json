@@ -1,74 +1,26 @@
-
 {
     "FIXED_FIELDS": [
         "general",
         "general.backup_location",
         "general.backup_folder",
-        "general.menu_width",
-        "service",
-        "service.timeout",
-        "queue_backup",
-        "queue_backup.prefixes",
-        "queue_backup.extension",
-        "queue_backup.filter",
-        "queue_backup.compression_level",
-        "configuration_backup",
-        "configuration_backup.backup_prefix",
-        "configuration_backup.extension",
-        "configuration_backup.filter"
+        "general.menu_width"
     ],
     "EDITABLE_FIELDS": [
         "general.backup_location.<VALUES>",
         "general.backup_folder.<VALUES>",
-        "general.menu_width.<VALUES>",
-        "service.timeout.<VALUES>",
-        "queue_backup.prefixes.<VALUES>",
-        "queue_backup.extension.<VALUES>",
-        "queue_backup.filter.<VALUES>",
-        "queue_backup.compression_level.<VALUES>",
-        "configuration_backup.backup_prefix.<VALUES>",
-        "configuration_backup.extension.<VALUES>",
-        "configuration_backup.filter.<VALUES>"
+        "general.menu_width.<VALUES>"
     ],
     "EXAMPLE": {
         "general": {
             "backup_location": "%USERPROFILE%\\Desktop",
             "backup_folder": "PrinterBackups",
             "menu_width": 60
-        },
-        "service": {
-            "timeout": 30
-        },
-        "queue_backup": {
-            "prefixes": [
-                "PrinterSpoolBackup",
-                "PreRestoreBackup"
-            ],
-            "extension": ".zip",
-            "filter": "*.zip",
-            "compression_level": "Optimal"
-        },
-        "configuration_backup": {
-            "backup_prefix": "PrinterConfigurationBackup",
-            "extension": ".printerExport",
-            "filter": "*.printerExport"
         }
     },
     "DESCRIPTION": {
         "general": "Required application settings for this tool.",
         "general.backup_location": "Absolute filesystem directory path in which the backup folder is created. Supports environment variables, local drives and accessible network shares.",
         "general.backup_folder": "Single folder name beneath the configured backup location. Stores print queue and printer configuration backups. Existing backups are retained.",
-        "general.menu_width": "Console menu width, integer 40 to 160.",
-        "service": "Print Spooler service settings.",
-        "service.timeout": "Maximum time in seconds to wait for the Print Spooler to reach the requested service status. Must be a positive integer.",
-        "queue_backup": "Print queue backup settings.",
-        "queue_backup.prefixes": "List containing exactly two backup filename prefixes. The first is used for normal print queue backups and the second for backups created before restoring a print queue. The order must be retained.",
-        "queue_backup.extension": "Filename extension for print queue backup archives. Defaults to .zip.",
-        "queue_backup.filter": "Filename filter used when discovering existing print queue backups. Must match the configured backup extension.",
-        "queue_backup.compression_level": "Compression level used when creating print queue backup archives.",
-        "configuration_backup": "Printer configuration backup settings.",
-        "configuration_backup.backup_prefix": "Filename prefix used when creating printer configuration backups.",
-        "configuration_backup.extension": "Filename extension for printer configuration backups. Defaults to .printerExport.",
-        "configuration_backup.filter": "Filename filter used when discovering existing printer configuration backups. Must match the configured backup extension."
+        "general.menu_width": "Console menu width, integer 40 to 160."
     }
 }

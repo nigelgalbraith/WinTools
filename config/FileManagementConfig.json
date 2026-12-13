@@ -1,4 +1,5 @@
-
 {
-    "menu_width": 60
+    "general": {
+        "menu_width": 60
+    }
 }

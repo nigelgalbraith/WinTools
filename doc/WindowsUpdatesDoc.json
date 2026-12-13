@@ -1,39 +1,23 @@
-
 {
     "FIXED_FIELDS": [
         "general",
         "general.backup_location",
         "general.backup_folder",
         "general.menu_width",
-        "service",
-        "service.timeout",
-        "configuration_backup",
-        "configuration_backup.backup_prefix",
-        "configuration_backup.extension",
-        "configuration_backup.filter"
+        "general.service_timeout"
     ],
     "EDITABLE_FIELDS": [
         "general.backup_location.<VALUES>",
         "general.backup_folder.<VALUES>",
         "general.menu_width.<VALUES>",
-        "service.timeout.<VALUES>",
-        "configuration_backup.backup_prefix.<VALUES>",
-        "configuration_backup.extension.<VALUES>",
-        "configuration_backup.filter.<VALUES>"
+        "general.service_timeout.<VALUES>"
     ],
     "EXAMPLE": {
         "general": {
             "backup_location": "%USERPROFILE%\\Desktop",
             "backup_folder": "WindowsUpdateBackups",
-            "menu_width": 60
-        },
-        "service": {
-            "timeout": 30
-        },
-        "configuration_backup": {
-            "backup_prefix": "WindowsUpdateState",
-            "extension": ".json",
-            "filter": "*.json"
+            "menu_width": 60,
+            "service_timeout": 30
         }
     },
     "DESCRIPTION": {
@@ -41,11 +25,6 @@
         "general.backup_location": "Absolute filesystem directory path in which the backup folder is created. Supports environment variables, local drives and accessible network shares.",
         "general.backup_folder": "Single folder name beneath the configured backup location. Stores Windows Update registry and service configuration backups. Existing backups are retained.",
         "general.menu_width": "Console menu width, integer 40 to 160.",
-        "service": "Windows Update service settings.",
-        "service.timeout": "Service operation timeout in seconds, integer 1 to 300.",
-        "configuration_backup": "Windows Update configuration backup settings.",
-        "configuration_backup.backup_prefix": "Filename prefix used when creating Windows Update configuration backups.",
-        "configuration_backup.extension": "Filename extension for Windows Update configuration backups. Defaults to .json.",
-        "configuration_backup.filter": "Filename filter used when discovering existing Windows Update configuration backups. Must match the configured backup extension."
+        "general.service_timeout": "Service operation timeout in seconds, integer 1 to 300."
     }
 }

@@ -1,28 +1,7 @@
-
 {
     "general": {
         "backup_location": "%USERPROFILE%\\Desktop",
         "backup_folder": "PrinterBackups",
         "menu_width": 60
-    },
-
-    "service": {
-        "timeout": 30
-    },
-
-    "queue_backup": {
-        "prefixes": [
-            "PrinterSpoolBackup",
-            "PreRestoreBackup"
-        ],
-        "extension": ".zip",
-        "filter": "*.zip",
-        "compression_level": "Optimal"
-    },
-
-    "configuration_backup": {
-        "backup_prefix": "PrinterConfigurationBackup",
-        "extension": ".printerExport",
-        "filter": "*.printerExport"
     }
 }
