@@ -1,0 +1,15 @@
+
+{
+    "general": {
+        "menu_width": 60,
+        "constants_modules": [
+            "DownloadsConstants.psd1",
+            "FileManagementConstants.psd1",
+            "PrintersConstants.psd1",
+            "SecurityConstants.psd1",
+            "WindowsUpdatesConstants.psd1",
+            "FunctionConstants.psd1",
+            "TestsConstants.psd1"
+        ]
+    }
+}

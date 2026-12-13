@@ -1,21 +1,37 @@
+
 #requires -Version 5.1
 
 # ==================================================
-# CONFIGURATION
+# DEFINITION LOADING
 # ==================================================
+
+function Import-ToolDefinition {
+    param(
+        [string]$Path,
+        [Parameter(Mandatory = $true)]
+        [string[]]$RequiredConstants
+    )
+    $definition = Import-PowerShellDataFile -LiteralPath $Path -ErrorAction Stop
+    foreach ($key in $RequiredConstants) {
+        if (-not $definition.ContainsKey($key)) {
+            throw "Missing definition field $key in $(Split-Path -Leaf $Path)."
+        }
+    }
+    return $definition
+}
+
 
 function Get-ToolDefinitions {
     param(
-        [string]$Root
+        [string]$Root,
+        [Parameter(Mandatory = $true)]
+        [string[]]$RequiredConstants
     )
     $path = Join-Path $Root 'constants'
     foreach ($file in (Get-ChildItem -LiteralPath $path -Filter '*Constants.psd1' -File -ErrorAction Stop | Sort-Object Name)) {
-        $definition = Import-PowerShellDataFile -LiteralPath $file.FullName -ErrorAction Stop
-        foreach ($key in @('TOOL_TYPE', 'DESCRIPTION', 'CONFIG_PATH', 'CONFIG_DOC', 'REQUIRES_ADMIN', 'CONFIG', 'VALIDATION_CONFIG', 'DEPENDENCIES', 'ACTIONS', 'PIPELINE_STATES')) {
-            if (-not $definition.ContainsKey($key)) {
-                throw "Missing definition field $key in $($file.Name)."
-            }
-        }
+        $definition = Import-ToolDefinition `
+            -Path $file.FullName `
+            -RequiredConstants $RequiredConstants
         [PSCustomObject]@{
             Name       = $file.BaseName -replace 'Constants$', ''
             Definition = $definition
@@ -23,6 +39,35 @@ function Get-ToolDefinitions {
     }
 }
 
+
+# ==================================================
+# MODULE LOADING
+# ==================================================
+
+function Import-ToolModules {
+    param(
+        [string]$Root,
+        [object[]]$Modules
+    )
+    foreach ($module in $Modules) {
+        if ($null -eq $module) {
+            continue
+        }
+        if ($module -isnot [string] -or [string]::IsNullOrWhiteSpace($module)) {
+            throw 'Invalid application module definition.'
+        }
+        Import-Module `
+            -Name (Join-Path $Root $module) `
+            -Global `
+            -DisableNameChecking `
+            -ErrorAction Stop
+    }
+}
+
+
+# ==================================================
+# CONFIGURATION
+# ==================================================
 
 function Read-ToolConfig {
     param(
@@ -113,6 +158,16 @@ function Read-ToolConfig {
                     throw "general.$key must be true or false."
                 }
             }
+            'StringArray' {
+                if ($value -isnot [array]) {
+                    throw "general.$key must be an array of strings."
+                }
+                foreach ($item in $value) {
+                    if ($item -isnot [string] -or [string]::IsNullOrWhiteSpace($item)) {
+                        throw "general.$key must contain only non-empty strings."
+                    }
+                }
+            }
             default {
                 throw "Unsupported validation type: $($rule.Type)"
             }
@@ -163,111 +218,6 @@ function Read-ToolConfig {
         }
     }
     return $config
-}
-
-
-function Show-ToolConfigDoc {
-    param(
-        [string]$Root,
-        [hashtable]$Definition,
-        [ValidateRange(40, 160)]
-        [int]$Width = 60,
-        [ConsoleColor]$HeaderColor = 'Cyan',
-        [ConsoleColor]$LabelColor = 'Yellow',
-        [ConsoleColor]$TextColor = 'White',
-        [string]$Separator = '-',
-        [ValidateRange(1, 8)]
-        [int]$IndentSize = 4
-    )
-    $doc = Read-JsonFile -Path (Join-Path $Root $Definition.CONFIG_DOC)
-    if ($null -eq $doc.DESCRIPTION -or $doc.DESCRIPTION -isnot [PSCustomObject]) {
-        throw 'Configuration documentation must contain a DESCRIPTION object.'
-    }
-    if ($null -eq $doc.PSObject.Properties['EXAMPLE']) {
-        throw 'Configuration documentation is missing its EXAMPLE.'
-    }
-    Write-Host ''
-    Write-Host "Configuration: $($Definition.CONFIG_PATH)" -ForegroundColor $HeaderColor
-    Write-Host ($Separator * $Width) -ForegroundColor $HeaderColor
-    Write-Host ''
-    $pending = New-Object 'System.Collections.Generic.Stack[object]'
-    $properties = @($doc.DESCRIPTION.PSObject.Properties)
-    for ($index = $properties.Count - 1; $index -ge 0; $index--) {
-        $pending.Push([PSCustomObject]@{
-            Name  = $properties[$index].Name
-            Value = $properties[$index].Value
-            Level = 0
-        })
-    }
-    while ($pending.Count -gt 0) {
-        $entry = $pending.Pop()
-        $indentWidth = [Math]::Min(
-            ($entry.Level * $IndentSize),
-            ($Width - 20)
-        )
-        $indent = ' ' * $indentWidth
-        if ($entry.Value -is [PSCustomObject]) {
-            Write-Host ($indent + $entry.Name.ToUpperInvariant()) -ForegroundColor $HeaderColor
-            Write-Host ($indent + ($Separator * ($Width - $indentWidth))) -ForegroundColor $HeaderColor
-            Write-Host ''
-            $properties = @($entry.Value.PSObject.Properties)
-            for ($index = $properties.Count - 1; $index -ge 0; $index--) {
-                $pending.Push([PSCustomObject]@{
-                    Name  = $properties[$index].Name
-                    Value = $properties[$index].Value
-                    Level = $entry.Level + 1
-                })
-            }
-            continue
-        }
-        Write-Host ($indent + $entry.Name) -ForegroundColor $LabelColor
-        $descriptionIndentWidth = [Math]::Min(
-            ($indentWidth + $IndentSize),
-            ($Width - 16)
-        )
-        $descriptionIndent = ' ' * $descriptionIndentWidth
-        $availableWidth = $Width - $descriptionIndentWidth
-        $description = if ($null -eq $entry.Value) {
-            ''
-        }
-        elseif ($entry.Value -is [string]) {
-            $entry.Value
-        }
-        else {
-            ConvertTo-Json -InputObject $entry.Value -Depth 20 -Compress
-        }
-        foreach ($paragraph in ($description -split '\r?\n')) {
-            if ([string]::IsNullOrWhiteSpace($paragraph)) {
-                Write-Host ''
-                continue
-            }
-            $words = @($paragraph.Trim() -split '\s+')
-            $line = ''
-            foreach ($word in $words) {
-                if ([string]::IsNullOrEmpty($line)) {
-                    $line = $word
-                    continue
-                }
-                if (($line.Length + 1 + $word.Length) -le $availableWidth) {
-                    $line += ' ' + $word
-                }
-                else {
-                    Write-Host ($descriptionIndent + $line) -ForegroundColor $TextColor
-                    $line = $word
-                }
-            }
-            if (-not [string]::IsNullOrEmpty($line)) {
-                Write-Host ($descriptionIndent + $line) -ForegroundColor $TextColor
-            }
-        }
-        Write-Host ''
-    }
-    Write-Host 'Example:' -ForegroundColor $HeaderColor
-    Write-Host ($Separator * $Width) -ForegroundColor $HeaderColor
-    ConvertTo-Json -InputObject $doc.EXAMPLE -Depth 20 | Out-Host
-    Write-Host ''
-    Write-Host ($Separator * $Width) -ForegroundColor $HeaderColor
-    Write-Host ''
 }
 
 
@@ -542,83 +492,6 @@ function Invoke-ToolPipeline {
 
 
 # ==================================================
-# TARGET SELECTION
-# ==================================================
-
-function Select-ToolTargets {
-    param(
-        [object[]]$Targets,
-        [string]$Title,
-        [int]$Width,
-        [string]$DisplayProperty,
-        [string]$AllLabel,
-        [string]$Prompt = 'Select an option',
-        [switch]$AutoSelectSingle
-    )
-    $options = [ordered]@{}
-    $colors = @{}
-    for ($i = 0; $i -lt $Targets.Count; $i++) {
-        $target = $Targets[$i]
-        if ($null -eq $target) {
-            throw 'Target cannot be null.'
-        }
-        $display = $target
-        if ($DisplayProperty) {
-            if ($null -eq $target.PSObject.Properties[$DisplayProperty]) {
-                throw "Target display property not found: $DisplayProperty"
-            }
-            $display = $target.$DisplayProperty
-        }
-        if ([string]::IsNullOrWhiteSpace([string]$display)) {
-            throw 'Target display value cannot be empty.'
-        }
-        $key = [string]($i + 1)
-        $options[$key] = [string]$display
-        $colors[$key] = 'White'
-    }
-    if ($AutoSelectSingle) {
-        if ($Targets.Count -eq 0) {
-            Write-Host 'No available targets found.' -ForegroundColor Yellow
-            return
-        }
-        if ($Targets.Count -eq 1) {
-            return $Targets[0]
-        }
-    }
-    $allOption = $null
-    if ($Targets.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace($AllLabel)) {
-        $allOption = [string]($Targets.Count + 1)
-        $options[$allOption] = $AllLabel
-        $colors[$allOption] = 'Yellow'
-    }
-    $options['0'] = 'Return to previous menu'
-    $colors['0'] = 'Red'
-    while ($true) {
-        Show-Menu `
-            -Title $Title `
-            -Width $Width `
-            -Options $options `
-            -Colors $colors
-        if ($Targets.Count -eq 0) {
-            Write-Host 'No available targets found.' -ForegroundColor Yellow
-        }
-        $choice = ([string](Read-Host $Prompt)).Trim()
-        if ($choice -eq '0') {
-            return
-        }
-        if ($null -ne $allOption -and $choice -eq $allOption) {
-            return $Targets
-        }
-        if ($options.Contains($choice)) {
-            return $Targets[([int]$choice - 1)]
-        }
-        Write-Host 'Invalid selection.' -ForegroundColor Yellow
-        Start-Sleep -Seconds 2
-    }
-}
-
-
-# ==================================================
 # MENU EXECUTION
 # ==================================================
 
@@ -752,14 +625,14 @@ function Get-ToolStatus {
 # ==================================================
 
 Export-ModuleMember -Function @(
+    'Import-ToolDefinition'
     'Get-ToolDefinitions'
+    'Import-ToolModules'
     'Read-ToolConfig'
-    'Show-ToolConfigDoc'
     'Resolve-ToolArguments'
     'Resolve-PipelineSteps'
     'Test-ToolDefinition'
     'Invoke-ToolPipeline'
-    'Select-ToolTargets'
     'Get-ToolMenu'
     'Get-ToolStatus'
 )

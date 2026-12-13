@@ -1,0 +1,29 @@
+
+{
+    "general": {
+        "menu_width": 60,
+        "modules": [
+            "DisplayUtils.psm1",
+            "DownloadsUtils.psm1",
+            "FileUtils.psm1",
+            "FunctionUtils.psm1",
+            "JsonUtils.psm1",
+            "PrintersUtils.psm1",
+            "RegistryUtils.psm1",
+            "SecurityUtils.psm1",
+            "ServiceUtils.psm1",
+            "StateMachineUtils.psm1",
+            "SystemUtils.psm1",
+            "TestUtils.psm1",
+            "WindowsUpdatesUtils.psm1",
+            "ZipUtils.psm1"
+        ],
+        "module_folder": "modules",
+        "check_folders": [
+            "constants"
+        ],
+        "check_files": [
+            "ToolLoader.ps1"
+        ]
+    }
+}

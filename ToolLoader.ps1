@@ -1,3 +1,4 @@
+
 #requires -Version 5.1
 
 param(
@@ -25,15 +26,26 @@ $EXIT_LABEL       = 'Exit'
 $TOOL_COLOR       = 'Green'
 $EXIT_COLOR       = 'Red'
 
-$SHARED_MODULES = @(
+$CORE_MODULES = @(
     'modules/SystemUtils.psm1'
     'modules/DisplayUtils.psm1'
     'modules/FileUtils.psm1'
     'modules/JsonUtils.psm1'
-    'modules/ZipUtils.psm1'
-    'modules/ServiceUtils.psm1'
-    'modules/RegistryUtils.psm1'
     'modules/StateMachineUtils.psm1'
+)
+
+$REQUIRED_CONSTANTS = @(
+    'TOOL_TYPE'
+    'DESCRIPTION'
+    'CONFIG_PATH'
+    'CONFIG_DOC'
+    'REQUIRES_ADMIN'
+    'MODULE'
+    'CONFIG'
+    'VALIDATION_CONFIG'
+    'DEPENDENCIES'
+    'ACTIONS'
+    'PIPELINE_STATES'
 )
 
 
@@ -69,7 +81,7 @@ enum State {
 
 function Initialize-Loader {
     param([hashtable]$Context)
-    foreach ($module in $SHARED_MODULES) {
+    foreach ($module in $CORE_MODULES) {
         Import-Module `
             -Name (Join-Path $ROOT $module) `
             -Global `
@@ -82,7 +94,9 @@ function Initialize-Loader {
 
 function Find-LoaderTools {
     param([hashtable]$Context)
-    $Context.Tools = @(Get-ToolDefinitions -Root $ROOT)
+    $Context.Tools = @(Get-ToolDefinitions `
+        -Root $ROOT `
+        -RequiredConstants $REQUIRED_CONSTANTS)
     if ($Context.Tools.Count -eq 0) {
         throw 'No tool definitions found.'
     }
@@ -177,14 +191,11 @@ function Import-ToolConfiguration {
         -Root $ROOT `
         -Definition $definition `
         -ComputerName $COMPUTER_NAME
-    if (-not [string]::IsNullOrWhiteSpace($definition.MODULE)) {
-        $modulePath = Join-Path $ROOT $definition.MODULE
-        Import-Module `
-            -Name $modulePath `
-            -Global `
-            -DisableNameChecking `
-            -ErrorAction Stop
-    }
+    $Context.Config.Root = $ROOT
+    $Context.Config.RequiredConstants = @($REQUIRED_CONSTANTS)
+    Import-ToolModules `
+        -Root $ROOT `
+        -Modules $definition.MODULE
     $Context.State = [State]::CONFIG_VALIDATION
 }
 

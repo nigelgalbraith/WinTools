@@ -1,3 +1,4 @@
+
 @{
 
     # ==================================================
@@ -9,7 +10,10 @@
     'CONFIG_PATH' = 'config/SecurityConfig.json'
     'CONFIG_DOC' = 'doc/SecurityDoc.json'
     'REQUIRES_ADMIN' = $true
-    'MODULE' = 'modules/SecurityUtils.psm1'
+    'MODULE' = @(
+        'modules/RegistryUtils.psm1'
+        'modules/SecurityUtils.psm1'
+    )
 
 
     # ==================================================

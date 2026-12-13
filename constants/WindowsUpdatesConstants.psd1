@@ -1,3 +1,4 @@
+
 @{
 
     # ==================================================
@@ -9,7 +10,11 @@
     'CONFIG_PATH' = 'config/WindowsUpdatesConfig.json'
     'CONFIG_DOC' = 'doc/WindowsUpdatesDoc.json'
     'REQUIRES_ADMIN' = $true
-    'MODULE' = 'modules/WindowsUpdatesUtils.psm1'
+    'MODULE' = @(
+        'modules/RegistryUtils.psm1'
+        'modules/ServiceUtils.psm1'
+        'modules/WindowsUpdatesUtils.psm1'
+    )
 
 
     # ==================================================

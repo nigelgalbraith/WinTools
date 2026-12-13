@@ -56,6 +56,115 @@ function Show-Menu {
 
 
 # ==================================================
+# CONFIGURATION DISPLAY FUNCTIONS
+# ==================================================
+
+function Show-ToolConfigDoc {
+    param(
+        [string]$Root,
+        [hashtable]$Definition,
+        [ValidateRange(40, 160)]
+        [int]$Width = 60,
+        [ConsoleColor]$HeaderColor = 'Cyan',
+        [ConsoleColor]$LabelColor = 'Yellow',
+        [ConsoleColor]$TextColor = 'White',
+        [string]$Separator = '-',
+        [ValidateRange(1, 8)]
+        [int]$IndentSize = 4
+    )
+    $doc = Read-JsonFile -Path (Join-Path $Root $Definition.CONFIG_DOC)
+    if ($null -eq $doc.DESCRIPTION -or $doc.DESCRIPTION -isnot [PSCustomObject]) {
+        throw 'Configuration documentation must contain a DESCRIPTION object.'
+    }
+    if ($null -eq $doc.PSObject.Properties['EXAMPLE']) {
+        throw 'Configuration documentation is missing its EXAMPLE.'
+    }
+    Write-Host ''
+    Write-Host "Configuration: $($Definition.CONFIG_PATH)" -ForegroundColor $HeaderColor
+    Write-Host ($Separator * $Width) -ForegroundColor $HeaderColor
+    Write-Host ''
+    $pending = New-Object 'System.Collections.Generic.Stack[object]'
+    $properties = @($doc.DESCRIPTION.PSObject.Properties)
+    for ($index = $properties.Count - 1; $index -ge 0; $index--) {
+        $pending.Push([PSCustomObject]@{
+            Name  = $properties[$index].Name
+            Value = $properties[$index].Value
+            Level = 0
+        })
+    }
+    while ($pending.Count -gt 0) {
+        $entry = $pending.Pop()
+        $indentWidth = [Math]::Min(
+            ($entry.Level * $IndentSize),
+            ($Width - 20)
+        )
+        $indent = ' ' * $indentWidth
+        if ($entry.Value -is [PSCustomObject]) {
+            Write-Host ($indent + $entry.Name.ToUpperInvariant()) -ForegroundColor $HeaderColor
+            Write-Host ($indent + ($Separator * ($Width - $indentWidth))) -ForegroundColor $HeaderColor
+            Write-Host ''
+            $properties = @($entry.Value.PSObject.Properties)
+            for ($index = $properties.Count - 1; $index -ge 0; $index--) {
+                $pending.Push([PSCustomObject]@{
+                    Name  = $properties[$index].Name
+                    Value = $properties[$index].Value
+                    Level = $entry.Level + 1
+                })
+            }
+            continue
+        }
+        Write-Host ($indent + $entry.Name) -ForegroundColor $LabelColor
+        $descriptionIndentWidth = [Math]::Min(
+            ($indentWidth + $IndentSize),
+            ($Width - 16)
+        )
+        $descriptionIndent = ' ' * $descriptionIndentWidth
+        $availableWidth = $Width - $descriptionIndentWidth
+        $description = if ($null -eq $entry.Value) {
+            ''
+        }
+        elseif ($entry.Value -is [string]) {
+            $entry.Value
+        }
+        else {
+            ConvertTo-Json -InputObject $entry.Value -Depth 20 -Compress
+        }
+        foreach ($paragraph in ($description -split '\r?\n')) {
+            if ([string]::IsNullOrWhiteSpace($paragraph)) {
+                Write-Host ''
+                continue
+            }
+            $words = @($paragraph.Trim() -split '\s+')
+            $line = ''
+            foreach ($word in $words) {
+                if ([string]::IsNullOrEmpty($line)) {
+                    $line = $word
+                    continue
+                }
+                if (($line.Length + 1 + $word.Length) -le $availableWidth) {
+                    $line += ' ' + $word
+                }
+                else {
+                    Write-Host ($descriptionIndent + $line) -ForegroundColor $TextColor
+                    $line = $word
+                }
+            }
+            if (-not [string]::IsNullOrEmpty($line)) {
+                Write-Host ($descriptionIndent + $line) -ForegroundColor $TextColor
+            }
+        }
+        Write-Host ''
+    }
+    Write-Host 'Example:' -ForegroundColor $HeaderColor
+    Write-Host ($Separator * $Width) -ForegroundColor $HeaderColor
+    ConvertTo-Json -InputObject $doc.EXAMPLE -Depth 20 | Out-Host
+    Write-Host ''
+    Write-Host ($Separator * $Width) -ForegroundColor $HeaderColor
+    Write-Host ''
+}
+
+
+# ==================================================
 # CONFIRMATION FUNCTIONS
 # ==================================================
 
@@ -115,12 +224,87 @@ function Select-Item {
 }
 
 
+function Select-ToolTargets {
+    param(
+        [object[]]$Targets,
+        [string]$Title,
+        [int]$Width,
+        [string]$DisplayProperty,
+        [string]$AllLabel,
+        [string]$Prompt = 'Select an option',
+        [switch]$AutoSelectSingle
+    )
+    $options = [ordered]@{}
+    $colors = @{}
+    for ($i = 0; $i -lt $Targets.Count; $i++) {
+        $target = $Targets[$i]
+        if ($null -eq $target) {
+            throw 'Target cannot be null.'
+        }
+        $display = $target
+        if ($DisplayProperty) {
+            if ($null -eq $target.PSObject.Properties[$DisplayProperty]) {
+                throw "Target display property not found: $DisplayProperty"
+            }
+            $display = $target.$DisplayProperty
+        }
+        if ([string]::IsNullOrWhiteSpace([string]$display)) {
+            throw 'Target display value cannot be empty.'
+        }
+        $key = [string]($i + 1)
+        $options[$key] = [string]$display
+        $colors[$key] = 'White'
+    }
+    if ($AutoSelectSingle) {
+        if ($Targets.Count -eq 0) {
+            Write-Host 'No available targets found.' -ForegroundColor Yellow
+            return
+        }
+        if ($Targets.Count -eq 1) {
+            return $Targets[0]
+        }
+    }
+    $allOption = $null
+    if ($Targets.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace($AllLabel)) {
+        $allOption = [string]($Targets.Count + 1)
+        $options[$allOption] = $AllLabel
+        $colors[$allOption] = 'Yellow'
+    }
+    $options['0'] = 'Return to previous menu'
+    $colors['0'] = 'Red'
+    while ($true) {
+        Show-Menu `
+            -Title $Title `
+            -Width $Width `
+            -Options $options `
+            -Colors $colors
+        if ($Targets.Count -eq 0) {
+            Write-Host 'No available targets found.' -ForegroundColor Yellow
+        }
+        $choice = ([string](Read-Host $Prompt)).Trim()
+        if ($choice -eq '0') {
+            return
+        }
+        if ($null -ne $allOption -and $choice -eq $allOption) {
+            return $Targets
+        }
+        if ($options.Contains($choice)) {
+            return $Targets[([int]$choice - 1)]
+        }
+        Write-Host 'Invalid selection.' -ForegroundColor Yellow
+        Start-Sleep -Seconds 2
+    }
+}
+
+
 # ==================================================
 # MODULE EXPORTS
 # ==================================================
 
 Export-ModuleMember -Function @(
     'Show-Menu'
+    'Show-ToolConfigDoc'
     'Confirm-Operation'
     'Select-Item'
+    'Select-ToolTargets'
 )

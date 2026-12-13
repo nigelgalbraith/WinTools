@@ -1,3 +1,4 @@
+
 @{
 
     # ==================================================
@@ -9,7 +10,11 @@
     'CONFIG_PATH' = 'config/PrintersConfig.json'
     'CONFIG_DOC' = 'doc/PrintersDoc.json'
     'REQUIRES_ADMIN' = $true
-    'MODULE' = 'modules/PrintersUtils.psm1'
+    'MODULE' = @(
+        'modules/ZipUtils.psm1'
+        'modules/ServiceUtils.psm1'
+        'modules/PrintersUtils.psm1'
+    )
 
 
     # ==================================================

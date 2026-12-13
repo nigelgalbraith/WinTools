@@ -1,0 +1,23 @@
+
+{
+    "DESCRIPTION": {
+        "general": {
+            "menu_width": "Width of the utility menu. Must be an integer between 40 and 160.",
+            "constants_modules": "List of constants module filenames available for pipeline validation. Files must be located in the constants directory. Add or remove filenames to configure the available test targets. Individual modules or all configured modules can be selected for testing."
+        }
+    },
+    "EXAMPLE": {
+        "general": {
+            "menu_width": 60,
+            "constants_modules": [
+                "DownloadsConstants.psd1",
+                "FileManagementConstants.psd1",
+                "PrintersConstants.psd1",
+                "SecurityConstants.psd1",
+                "WindowsUpdatesConstants.psd1",
+                "FunctionConstants.psd1",
+                "TestsConstants.psd1"
+            ]
+        }
+    }
+}

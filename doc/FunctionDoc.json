@@ -1,0 +1,40 @@
+
+{
+    "DESCRIPTION": {
+        "general": {
+            "menu_width": "Width of the utility menu. Must be an integer between 40 and 160.",
+            "modules": "List of PowerShell module filenames available for function usage analysis and documentation. Individual modules or all configured modules can be selected. Add or remove filenames to configure the available modules.",
+            "module_folder": "Directory containing the PowerShell modules, relative to the project root. This directory is automatically included when scanning for function references.",
+            "check_folders": "List of additional directories to scan for function references, relative to the project root. Directories are scanned recursively for PowerShell script, module and constants files.",
+            "check_files": "List of additional individual files to scan for function references, relative to the project root."
+        }
+    },
+    "EXAMPLE": {
+        "general": {
+            "menu_width": 60,
+            "modules": [
+                "DisplayUtils.psm1",
+                "DownloadsUtils.psm1",
+                "FileUtils.psm1",
+                "FunctionUtils.psm1",
+                "JsonUtils.psm1",
+                "PrintersUtils.psm1",
+                "RegistryUtils.psm1",
+                "SecurityUtils.psm1",
+                "ServiceUtils.psm1",
+                "StateMachineUtils.psm1",
+                "SystemUtils.psm1",
+                "TestUtils.psm1",
+                "WindowsUpdatesUtils.psm1",
+                "ZipUtils.psm1"
+            ],
+            "module_folder": "modules",
+            "check_folders": [
+                "constants"
+            ],
+            "check_files": [
+                "ToolLoader.ps1"
+            ]
+        }
+    }
+}
