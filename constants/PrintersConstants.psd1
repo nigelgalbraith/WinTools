@@ -83,6 +83,7 @@
         'InstalledPrinters' = @()
         'InstalledDrivers' = @()
         'StatusReport' = $null
+        'ConfigurationBackupDestination' = $null
     }
 
 
@@ -585,10 +586,23 @@
         # CONFIGURATION BACKUP STEPS
         # --------------------------------------------------
 
+        'GET_CONFIGURATION_BACKUP_PATH' = @{
+            'Command' = 'Get-TimestampedFilePath'
+            'Args' = @{
+                'Path' = '@config.BackupPath'
+                'Prefix' = '@config.ConfigurationBackupPrefix'
+                'Extension' = '@config.ConfigurationBackupExtension'
+                'TimestampFormat' = '@config.TimestampFormat'
+            }
+            'Output' = 'Store'
+            'Result' = 'ConfigurationBackupDestination'
+        }
         'BACKUP_CONFIGURATION' = @{
             'Command' = 'Backup-PrinterConfiguration'
             'Args' = @{
-                'Config' = '@config'
+                'PrintBrmPath' = '@config.PrintBrmPath'
+                'ServiceName' = '@config.ServiceName'
+                'Destination' = '@config.ConfigurationBackupDestination'
             }
             'Output' = 'Host'
         }
@@ -682,8 +696,6 @@
             'BACKUP_QUEUE'
         )
         'CLEAR_QUEUE' = @(
-            'STOP_SPOOLER'
-            'BACKUP_QUEUE'
             'CLEAR_QUEUE'
             'START_SPOOLER'
             'GET_STATUS'
@@ -706,12 +718,14 @@
             'SHOW_SELECTED_JOBS'
         )
         'REMOVE_PRINTERS' = @(
+            'GET_CONFIGURATION_BACKUP_PATH'
             'BACKUP_CONFIGURATION'
             'REMOVE_PRINTERS'
             'GET_STATUS'
             'SHOW_STATUS'
         )
         'REMOVE_DRIVERS' = @(
+            'GET_CONFIGURATION_BACKUP_PATH'
             'BACKUP_CONFIGURATION'
             'GET_PRINTERS'
             'GET_DRIVERS'
@@ -724,9 +738,11 @@
         # --------------------------------------------------
 
         'BACKUP_CONFIGURATION' = @(
+            'GET_CONFIGURATION_BACKUP_PATH'
             'BACKUP_CONFIGURATION'
         )
         'RESTORE_CONFIGURATION' = @(
+            'GET_CONFIGURATION_BACKUP_PATH'
             'BACKUP_CONFIGURATION'
             'RESTORE_CONFIGURATION'
             'GET_STATUS'
@@ -738,8 +754,6 @@
         # --------------------------------------------------
 
         'RESET_SYSTEM' = @(
-            'STOP_SPOOLER'
-            'BACKUP_QUEUE'
             'CLEAR_QUEUE'
             'ENABLE_SPOOLER'
             'START_SPOOLER'
@@ -749,11 +763,9 @@
         'FULL_RESET' = @(
             'ENABLE_SPOOLER'
             'START_SPOOLER'
+            'GET_CONFIGURATION_BACKUP_PATH'
             'BACKUP_CONFIGURATION'
-            'STOP_SPOOLER'
-            'BACKUP_QUEUE'
             'CLEAR_QUEUE'
-            'START_SPOOLER'
             'GET_PRINTERS'
             'REMOVE_ALL_PRINTERS'
             'GET_PRINTERS'

@@ -1,26 +1,17 @@
+
 {
-    "FIXED_FIELDS": [
-        "general",
-        "general.backup_location",
-        "general.backup_folder",
-        "general.menu_width"
-    ],
-    "EDITABLE_FIELDS": [
-        "general.backup_location.<VALUES>",
-        "general.backup_folder.<VALUES>",
-        "general.menu_width.<VALUES>"
-    ],
+    "DESCRIPTION": {
+        "general": {
+            "backup_location": "Absolute filesystem directory path in which the backup folder is created. Supports environment variables, local drives and accessible network shares.",
+            "backup_folder": "Single folder name beneath the configured backup location. Stores print queue and printer configuration backups. Existing backups are retained.",
+            "menu_width": "Width of the utility menu. Must be an integer between 40 and 160."
+        }
+    },
     "EXAMPLE": {
         "general": {
             "backup_location": "%USERPROFILE%\\Desktop",
             "backup_folder": "PrinterBackups",
             "menu_width": 60
         }
-    },
-    "DESCRIPTION": {
-        "general": "Required application settings for this tool.",
-        "general.backup_location": "Absolute filesystem directory path in which the backup folder is created. Supports environment variables, local drives and accessible network shares.",
-        "general.backup_folder": "Single folder name beneath the configured backup location. Stores print queue and printer configuration backups. Existing backups are retained.",
-        "general.menu_width": "Console menu width, integer 40 to 160."
     }
 }

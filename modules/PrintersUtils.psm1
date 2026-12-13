@@ -134,23 +134,78 @@ function Reset-PrinterQueues {
 }
 
 
+function New-PrintQueueBackup {
+    param(
+        [System.IO.FileInfo[]]$Files,
+        [string]$BackupPath,
+        [string]$Prefix,
+        [string]$Extension,
+        [string]$TimestampFormat
+    )
+    if ($Files.Count -eq 0) {
+        return
+    }
+    $backup = Get-TimestampedFilePath `
+        -Path $BackupPath `
+        -Prefix $Prefix `
+        -Extension $Extension `
+        -TimestampFormat $TimestampFormat
+    New-VerifiedBackup `
+        -Files $Files `
+        -Destination $backup
+    return $backup
+}
+
+
+function Remove-PrintQueueFiles {
+    param(
+        [System.IO.FileInfo[]]$Files,
+        [string]$ServiceName,
+        [string]$SpoolerPath,
+        [string[]]$Extensions
+    )
+    Assert-ServiceStatus `
+        -Name $ServiceName `
+        -Status 'Stopped'
+    foreach ($file in $Files) {
+        Assert-RegularFile -Path $file.FullName
+        Remove-Item `
+            -LiteralPath $file.FullName `
+            -Force `
+            -ErrorAction Stop
+    }
+    $remaining = @(Get-DirectoryFiles `
+        -Path $SpoolerPath `
+        -Extensions $Extensions `
+        -AllowDirectories $true `
+        -RejectUnexpectedFiles $false)
+    if ($remaining.Count -gt 0) {
+        throw 'Print queue could not be completely cleared.'
+    }
+}
+
+
 function Backup-PrintQueue {
     param(
         [hashtable]$Config,
         [string]$Prefix
     )
+    $ErrorActionPreference = 'Stop'
     if (-not $Prefix) {
         $Prefix = $Config.BackupPrefix
     }
-    $service = Get-Service -Name $Config.ServiceName -ErrorAction Stop
-    if ($service.Status -notin @('Running', 'Stopped')) {
-        throw "Unexpected Print Spooler state: $($service.Status)"
+    $status = Get-ServiceStatus -Name $Config.ServiceName
+    if ($status -notin @('Running', 'Stopped')) {
+        throw "Unexpected Print Spooler state: $status"
     }
-    $wasRunning = $service.Status -eq 'Running'
+    $wasRunning = $status -eq 'Running'
     try {
         if ($wasRunning) {
-            Stop-Service -InputObject $service -ErrorAction Stop
+            Stop-SystemService -Name $Config.ServiceName
         }
+        Assert-ServiceStatus `
+            -Name $Config.ServiceName `
+            -Status 'Stopped'
         $files = @(Get-DirectoryFiles `
             -Path $Config.SpoolerPath `
             -Extensions $Config.Extensions `
@@ -160,20 +215,17 @@ function Backup-PrintQueue {
             Write-Host 'No spool files to back up.' -ForegroundColor Cyan
             return
         }
-        $backup = Get-TimestampedFilePath `
-            -Path $Config.BackupPath `
+        $backup = New-PrintQueueBackup `
+            -Files $files `
+            -BackupPath $Config.BackupPath `
             -Prefix $Prefix `
             -Extension $Config.BackupExtension `
             -TimestampFormat $Config.TimestampFormat
-        New-VerifiedBackup -Files $files -Destination $backup
         Write-Host "Queue backup created: $backup" -ForegroundColor Green
     }
     finally {
         if ($wasRunning) {
-            $service.Refresh()
-            if ($service.Status -ne 'Running') {
-                Start-Service -InputObject $service -ErrorAction Stop
-            }
+            Start-SystemService -Name $Config.ServiceName
         }
     }
 }
@@ -183,27 +235,50 @@ function Clear-PrintQueue {
     param(
         [hashtable]$Config
     )
-    $service = Get-Service -Name $Config.ServiceName -ErrorAction Stop
-    if ($service.Status -ne 'Stopped') {
-        throw 'The Print Spooler must be stopped before clearing the queue.'
+    $ErrorActionPreference = 'Stop'
+    $status = Get-ServiceStatus -Name $Config.ServiceName
+    if ($status -notin @('Running', 'Stopped')) {
+        throw "Unexpected Print Spooler state: $status"
     }
-    $files = @(Get-DirectoryFiles `
-        -Path $Config.SpoolerPath `
-        -Extensions $Config.Extensions `
-        -AllowDirectories $true `
-        -RejectUnexpectedFiles $false)
-    foreach ($file in $files) {
-        Remove-Item -LiteralPath $file.FullName -Force -ErrorAction Stop
+    $wasRunning = $status -eq 'Running'
+    try {
+        if ($wasRunning) {
+            Stop-SystemService -Name $Config.ServiceName
+        }
+        Assert-ServiceStatus `
+            -Name $Config.ServiceName `
+            -Status 'Stopped'
+        $files = @(Get-DirectoryFiles `
+            -Path $Config.SpoolerPath `
+            -Extensions $Config.Extensions `
+            -AllowDirectories $true `
+            -RejectUnexpectedFiles $false)
+        if ($files.Count -eq 0) {
+            Write-Host 'No spool files to clear.' -ForegroundColor Cyan
+            return
+        }
+        $backup = New-PrintQueueBackup `
+            -Files $files `
+            -BackupPath $Config.BackupPath `
+            -Prefix $Config.BackupPrefix `
+            -Extension $Config.BackupExtension `
+            -TimestampFormat $Config.TimestampFormat
+        if (-not $backup) {
+            throw 'Verified queue backup was not created.'
+        }
+        Write-Host "Queue backup created: $backup" -ForegroundColor Green
+        Remove-PrintQueueFiles `
+            -Files $files `
+            -ServiceName $Config.ServiceName `
+            -SpoolerPath $Config.SpoolerPath `
+            -Extensions $Config.Extensions
+        Write-Host "Print queue cleared: $($files.Count) spool files removed." -ForegroundColor Green
     }
-    $remaining = @(Get-DirectoryFiles `
-        -Path $Config.SpoolerPath `
-        -Extensions $Config.Extensions `
-        -AllowDirectories $true `
-        -RejectUnexpectedFiles $false)
-    if ($remaining.Count -gt 0) {
-        throw 'Print queue could not be completely cleared.'
+    finally {
+        if ($wasRunning) {
+            Start-SystemService -Name $Config.ServiceName
+        }
     }
-    Write-Host "Print queue cleared: $($files.Count) spool files removed." -ForegroundColor Green
 }
 
 
@@ -213,6 +288,7 @@ function Restore-PrintQueue {
         [Parameter(Mandatory = $true)]
         [System.IO.FileInfo[]]$Backups
     )
+    $ErrorActionPreference = 'Stop'
     if ($Backups.Count -ne 1) {
         throw 'Exactly one queue backup must be selected.'
     }
@@ -231,40 +307,43 @@ function Restore-PrintQueue {
     finally {
         $archive.Dispose()
     }
-    $service = Get-Service -Name $Config.ServiceName -ErrorAction Stop
-    if ($service.Status -notin @('Running', 'Stopped')) {
-        throw "Unexpected Print Spooler state: $($service.Status)"
+    $status = Get-ServiceStatus -Name $Config.ServiceName
+    if ($status -notin @('Running', 'Stopped')) {
+        throw "Unexpected Print Spooler state: $status"
     }
-    $wasRunning = $service.Status -eq 'Running'
+    $wasRunning = $status -eq 'Running'
     try {
         if ($wasRunning) {
-            Stop-Service -InputObject $service -ErrorAction Stop
+            Stop-SystemService -Name $Config.ServiceName
         }
+        Assert-ServiceStatus `
+            -Name $Config.ServiceName `
+            -Status 'Stopped'
         $files = @(Get-DirectoryFiles `
             -Path $Config.SpoolerPath `
             -Extensions $Config.Extensions `
             -AllowDirectories $true `
             -RejectUnexpectedFiles $false)
         if ($files.Count -gt 0) {
-            $destination = Get-TimestampedFilePath `
-                -Path $Config.BackupPath `
+            $destination = New-PrintQueueBackup `
+                -Files $files `
+                -BackupPath $Config.BackupPath `
                 -Prefix $Config.RestorePrefix `
                 -Extension $Config.BackupExtension `
                 -TimestampFormat $Config.TimestampFormat
-            New-VerifiedBackup -Files $files -Destination $destination
+            if (-not $destination) {
+                throw 'Verified pre-restore backup was not created.'
+            }
             Write-Host "Pre-restore backup created: $destination" -ForegroundColor Green
         }
-        foreach ($file in $files) {
-            Remove-Item -LiteralPath $file.FullName -Force -ErrorAction Stop
-        }
-        $remaining = @(Get-DirectoryFiles `
-            -Path $Config.SpoolerPath `
-            -Extensions $Config.Extensions `
-            -AllowDirectories $true `
-            -RejectUnexpectedFiles $false)
-        if ($remaining.Count -gt 0) {
-            throw 'Print queue could not be completely cleared.'
-        }
+        Remove-PrintQueueFiles `
+            -Files $files `
+            -ServiceName $Config.ServiceName `
+            -SpoolerPath $Config.SpoolerPath `
+            -Extensions $Config.Extensions
+        Assert-ServiceStatus `
+            -Name $Config.ServiceName `
+            -Status 'Stopped'
         Expand-ZipArchive `
             -ArchivePath $backup.FullName `
             -Destination $Config.SpoolerPath `
@@ -273,10 +352,7 @@ function Restore-PrintQueue {
     }
     finally {
         if ($wasRunning) {
-            $service.Refresh()
-            if ($service.Status -ne 'Running') {
-                Start-Service -InputObject $service -ErrorAction Stop
-            }
+            Start-SystemService -Name $Config.ServiceName
         }
     }
 }
@@ -351,32 +427,33 @@ function Remove-UnusedPrinterDrivers {
 
 function Backup-PrinterConfiguration {
     param(
-        [hashtable]$Config
+        [string]$PrintBrmPath,
+        [string]$ServiceName,
+        [string]$Destination
     )
-    if (-not (Test-Path -LiteralPath $Config.PrintBrmPath -PathType Leaf)) {
-        throw "Printer migration utility not found: $($Config.PrintBrmPath)"
+    if (-not (Test-Path -LiteralPath $PrintBrmPath -PathType Leaf)) {
+        throw "Printer migration utility not found: $PrintBrmPath"
     }
-    $service = Get-Service -Name $Config.ServiceName -ErrorAction Stop
-    if ($service.Status -ne 'Running') {
-        throw 'The Print Spooler must be running to back up printer configuration.'
+    Assert-ServiceStatus `
+        -Name $ServiceName `
+        -Status 'Running'
+    Assert-SafePath `
+        -Path $Destination `
+        -AllowMissing $true
+    Assert-Directory -Path (Split-Path -Parent $Destination)
+    if (Test-Path -LiteralPath $Destination) {
+        throw "Backup destination already exists: $Destination"
     }
-    $backup = Get-TimestampedFilePath `
-        -Path $Config.BackupPath `
-        -Prefix $Config.ConfigurationBackupPrefix `
-        -Extension $Config.ConfigurationBackupExtension `
-        -TimestampFormat $Config.TimestampFormat
-    & $Config.PrintBrmPath -B -F $backup | Out-Host
+    & $PrintBrmPath -B -F $Destination | Out-Host
     $exitCode = $LASTEXITCODE
     if ($exitCode -ne 0) {
         throw "Printer configuration backup failed. Exit code: $exitCode"
     }
-    if (-not (Test-Path -LiteralPath $backup -PathType Leaf)) {
-        throw 'Printer configuration backup was not created.'
-    }
-    if ((Get-Item -LiteralPath $backup -ErrorAction Stop).Length -eq 0) {
+    Assert-RegularFile -Path $Destination
+    if ((Get-Item -LiteralPath $Destination -ErrorAction Stop).Length -eq 0) {
         throw 'Printer configuration backup is empty.'
     }
-    Write-Host "Printer configuration backup created: $backup" -ForegroundColor Green
+    Write-Host "Printer configuration backup created: $Destination" -ForegroundColor Green
 }
 
 
@@ -394,10 +471,9 @@ function Restore-PrinterConfiguration {
     if (-not (Test-Path -LiteralPath $Config.PrintBrmPath -PathType Leaf)) {
         throw "Printer migration utility not found: $($Config.PrintBrmPath)"
     }
-    $service = Get-Service -Name $Config.ServiceName -ErrorAction Stop
-    if ($service.Status -ne 'Running') {
-        throw 'The Print Spooler must be running to restore printer configuration.'
-    }
+    Assert-ServiceStatus `
+        -Name $Config.ServiceName `
+        -Status 'Running'
     & $Config.PrintBrmPath -R -F $backup.FullName | Out-Host
     $exitCode = $LASTEXITCODE
     if ($exitCode -ne 0) {

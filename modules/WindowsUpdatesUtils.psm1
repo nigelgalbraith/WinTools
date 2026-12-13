@@ -70,16 +70,16 @@ function Get-WindowsUpdateStatus {
 
 function Remove-WindowsUpdateOverrides {
     param(
-        [hashtable]$Config
+        [hashtable]$RegistryProperties
     )
     Write-Warning 'Group Policy may reapply managed settings.'
-    foreach ($path in $Config.RegistryProperties.Keys) {
+    foreach ($path in $RegistryProperties.Keys) {
         Remove-RegistryProperties `
             -Path $path `
-            -Properties $Config.RegistryProperties[$path]
+            -Properties $RegistryProperties[$path]
         if (-not (Test-RegistryPropertiesRemoved `
             -Path $path `
-            -Properties $Config.RegistryProperties[$path])) {
+            -Properties $RegistryProperties[$path])) {
             throw "Registry removal verification failed: $path"
         }
     }
@@ -93,17 +93,12 @@ function Remove-WindowsUpdateOverrides {
 
 function Get-WindowsUpdateConfiguration {
     param(
-        [hashtable]$Config
+        [object[]]$Registry,
+        [object]$Service
     )
-    $registry = @(Get-RegistryConfiguration `
-        -RegistryProperties $Config.RegistryProperties)
-    $service = Get-ServiceConfiguration `
-        -Name $Config.ServiceName `
-        -RegistryPath $Config.ServiceRegistry `
-        -ComputerName $Config.ComputerName
     return [ordered]@{
-        Registry = $registry
-        Service  = $service
+        Registry = $Registry
+        Service  = $Service
     }
 }
 
@@ -122,22 +117,32 @@ function Read-WindowsUpdateBackup {
         throw 'Exactly one Windows Update backup must be selected.'
     }
     $backup = $Backups[0]
-    $configuration = Read-ConfigurationBackup `
+    return Read-ConfigurationBackup `
         -Path $backup.FullName `
         -ComputerName $Config.ComputerName `
         -RequiredProperties $Config.RequiredBackupProperties
+}
+
+
+function Assert-WindowsUpdateConfiguration {
+    param(
+        [Parameter(Mandatory = $true)]
+        [object]$Configuration,
+        [string]$ServiceName,
+        [string]$ComputerName,
+        [hashtable]$RegistryProperties
+    )
     if (-not (Test-ServiceConfiguration `
-        -Configuration $configuration.Service `
-        -Name $Config.ServiceName `
-        -ComputerName $Config.ComputerName)) {
+        -Configuration $Configuration.Service `
+        -Name $ServiceName `
+        -ComputerName $ComputerName)) {
         throw 'Invalid service configuration.'
     }
     if (-not (Test-RegistrySnapshotStructure `
-        -Snapshot $configuration.Registry `
-        -RegistryProperties $Config.RegistryProperties)) {
+        -Snapshot $Configuration.Registry `
+        -RegistryProperties $RegistryProperties)) {
         throw 'Invalid registry configuration.'
     }
-    return $configuration
 }
 
 
@@ -151,17 +156,11 @@ function Restore-WindowsUpdateConfiguration {
         [Parameter(Mandatory = $true)]
         [object]$Configuration
     )
-    if (-not (Test-ServiceConfiguration `
-        -Configuration $Configuration.Service `
-        -Name $Config.ServiceName `
-        -ComputerName $Config.ComputerName)) {
-        throw 'Invalid service configuration.'
-    }
-    if (-not (Test-RegistrySnapshotStructure `
-        -Snapshot $Configuration.Registry `
-        -RegistryProperties $Config.RegistryProperties)) {
-        throw 'Invalid registry configuration.'
-    }
+    Assert-WindowsUpdateConfiguration `
+        -Configuration $Configuration `
+        -ServiceName $Config.ServiceName `
+        -ComputerName $Config.ComputerName `
+        -RegistryProperties $Config.RegistryProperties
     Restore-RegistrySnapshot `
         -Snapshot $Configuration.Registry `
         -RegistryProperties $Config.RegistryProperties
@@ -188,5 +187,6 @@ Export-ModuleMember -Function @(
     'Remove-WindowsUpdateOverrides'
     'Get-WindowsUpdateConfiguration'
     'Read-WindowsUpdateBackup'
+    'Assert-WindowsUpdateConfiguration'
     'Restore-WindowsUpdateConfiguration'
 )

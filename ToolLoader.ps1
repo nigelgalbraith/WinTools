@@ -190,9 +190,8 @@ function Import-ToolConfiguration {
     $Context.Config = Read-ToolConfig `
         -Root $ROOT `
         -Definition $definition `
-        -ComputerName $COMPUTER_NAME
-    $Context.Config.Root = $ROOT
-    $Context.Config.RequiredConstants = @($REQUIRED_CONSTANTS)
+        -ComputerName $COMPUTER_NAME `
+        -RequiredConstants $REQUIRED_CONSTANTS
     Import-ToolModules `
         -Root $ROOT `
         -Modules $definition.MODULE
@@ -205,8 +204,6 @@ function Test-LoaderConfiguration {
     Test-ToolDefinition `
         -Definition $Context.Definition `
         -Config $Context.Config
-    $null = Read-JsonFile `
-        -Path (Join-Path $ROOT $Context.Definition.CONFIG_DOC)
     if ($Context.Validate) {
         Write-Host "$($Context.Definition.TOOL_TYPE): definitions and configuration validated." -ForegroundColor Green
         $Context.State = [State]::TOOL_SELECTION

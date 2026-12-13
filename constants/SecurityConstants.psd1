@@ -74,17 +74,6 @@
             'SubmitSamplesConsent' = 1
             'PUAProtection' = 1
         }
-        'DisableDefenderSettings' = @{
-            'DisableRealtimeMonitoring' = $true
-            'DisableBehaviorMonitoring' = $true
-            'DisableIOAVProtection' = $true
-            'DisableScriptScanning' = $true
-            'DisableBlockAtFirstSeen' = $true
-            'DisableArchiveScanning' = $true
-            'MAPSReporting' = 0
-            'SubmitSamplesConsent' = 2
-            'PUAProtection' = 0
-        }
         'RegistryProperties' = @{
             'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' = @(
                 'EnableSmartScreen'
@@ -95,7 +84,6 @@
             )
         }
         'PolicyEnabled' = 1
-        'PolicyDisabled' = 0
         'PolicyType' = 'DWord'
         'BackupPrefix' = 'WindowsSecurityState'
         'BackupExtension' = '.json'
@@ -116,6 +104,9 @@
             '1' = 'Enabled'
             '2' = 'Audit mode'
         }
+        'DefenderPreferences' = $null
+        'DefenderConfiguration' = $null
+        'RegistryConfiguration' = @()
         'SecurityConfiguration' = $null
         'BackupDestination' = $null
     }
@@ -128,7 +119,6 @@
     'DEPENDENCIES' = @(
         'Get-MpPreference'
         'Get-MpComputerStatus'
-        'Set-MpPreference'
     )
 
 
@@ -200,32 +190,6 @@
             'Color' = 'Green'
             'Confirm' = 'Back up current settings and enable all SmartScreen protections?'
             'ExecuteState' = 'ENABLE_ALL'
-        }
-
-        # --------------------------------------------------
-        # DISABLE SMARTSCREEN PROTECTION ACTIONS
-        # --------------------------------------------------
-
-        '7' = @{
-            'Name' = 'Disable Windows SmartScreen'
-            'Group' = 'SMARTSCREEN PROTECTION\DISABLE PROTECTION'
-            'Color' = 'Red'
-            'Confirm' = 'Disable Windows SmartScreen?'
-            'ExecuteState' = 'DISABLE_WINDOWS_SMARTSCREEN'
-        }
-        '8' = @{
-            'Name' = 'Disable Edge SmartScreen'
-            'Group' = 'SMARTSCREEN PROTECTION\DISABLE PROTECTION'
-            'Color' = 'Red'
-            'Confirm' = 'Disable Edge SmartScreen?'
-            'ExecuteState' = 'DISABLE_EDGE_SMARTSCREEN'
-        }
-        '9' = @{
-            'Name' = 'Disable ALL SmartScreen protections'
-            'Group' = 'SMARTSCREEN PROTECTION\DISABLE PROTECTION'
-            'Color' = 'Red'
-            'Confirm' = 'Back up current settings and disable all SmartScreen protections?'
-            'ExecuteState' = 'DISABLE_ALL'
         }
 
         # --------------------------------------------------
@@ -340,34 +304,37 @@
         }
 
         # --------------------------------------------------
-        # DISABLE SMARTSCREEN PROTECTION STEPS
-        # --------------------------------------------------
-
-        'DISABLE_WINDOWS_SMARTSCREEN' = @{
-            'Command' = 'Disable-SecuritySetting'
-            'Args' = @{
-                'Config' = '@config'
-                'Setting' = 'EnableSmartScreen'
-            }
-            'Output' = 'Host'
-        }
-        'DISABLE_EDGE_SMARTSCREEN' = @{
-            'Command' = 'Disable-SecuritySetting'
-            'Args' = @{
-                'Config' = '@config'
-                'Setting' = 'SmartScreenEnabled'
-            }
-            'Output' = 'Host'
-        }
-
-        # --------------------------------------------------
         # CONFIGURATION BACKUP STEPS
         # --------------------------------------------------
 
+        'GET_DEFENDER_PREFERENCES' = @{
+            'Command' = 'Get-MpPreference'
+            'Args' = @{}
+            'Output' = 'Store'
+            'Result' = 'DefenderPreferences'
+        }
+        'GET_DEFENDER_CONFIGURATION' = @{
+            'Command' = 'Get-DefenderConfiguration'
+            'Args' = @{
+                'Preferences' = '@config.DefenderPreferences'
+                'DefenderSettings' = '@config.DefenderSettings'
+            }
+            'Output' = 'Store'
+            'Result' = 'DefenderConfiguration'
+        }
+        'GET_REGISTRY_CONFIGURATION' = @{
+            'Command' = 'Get-RegistryConfiguration'
+            'Args' = @{
+                'RegistryProperties' = '@config.RegistryProperties'
+            }
+            'Output' = 'Store'
+            'Result' = 'RegistryConfiguration'
+        }
         'GET_CONFIGURATION' = @{
             'Command' = 'Get-SecurityConfiguration'
             'Args' = @{
-                'Config' = '@config'
+                'Defender' = '@config.DefenderConfiguration'
+                'Registry' = '@config.RegistryConfiguration'
             }
             'Output' = 'Store'
             'Result' = 'SecurityConfiguration'
@@ -449,6 +416,9 @@
         # --------------------------------------------------
 
         'ENABLE_WINDOWS_SMARTSCREEN' = @(
+            'GET_DEFENDER_PREFERENCES'
+            'GET_DEFENDER_CONFIGURATION'
+            'GET_REGISTRY_CONFIGURATION'
             'GET_CONFIGURATION'
             'GET_BACKUP_PATH'
             'BACKUP_CONFIGURATION'
@@ -456,6 +426,9 @@
             'SHOW_SMARTSCREEN'
         )
         'ENABLE_EDGE_SMARTSCREEN' = @(
+            'GET_DEFENDER_PREFERENCES'
+            'GET_DEFENDER_CONFIGURATION'
+            'GET_REGISTRY_CONFIGURATION'
             'GET_CONFIGURATION'
             'GET_BACKUP_PATH'
             'BACKUP_CONFIGURATION'
@@ -463,40 +436,14 @@
             'SHOW_SMARTSCREEN'
         )
         'ENABLE_ALL' = @(
+            'GET_DEFENDER_PREFERENCES'
+            'GET_DEFENDER_CONFIGURATION'
+            'GET_REGISTRY_CONFIGURATION'
             'GET_CONFIGURATION'
             'GET_BACKUP_PATH'
             'BACKUP_CONFIGURATION'
             'ENABLE_WINDOWS_SMARTSCREEN'
             'ENABLE_EDGE_SMARTSCREEN'
-            'SHOW_SMARTSCREEN'
-            'SHOW_POLICY_VALUES'
-            'SHOW_POLICY_WARNING'
-        )
-
-        # --------------------------------------------------
-        # DISABLE SMARTSCREEN PROTECTION PIPELINES
-        # --------------------------------------------------
-
-        'DISABLE_WINDOWS_SMARTSCREEN' = @(
-            'GET_CONFIGURATION'
-            'GET_BACKUP_PATH'
-            'BACKUP_CONFIGURATION'
-            'DISABLE_WINDOWS_SMARTSCREEN'
-            'SHOW_SMARTSCREEN'
-        )
-        'DISABLE_EDGE_SMARTSCREEN' = @(
-            'GET_CONFIGURATION'
-            'GET_BACKUP_PATH'
-            'BACKUP_CONFIGURATION'
-            'DISABLE_EDGE_SMARTSCREEN'
-            'SHOW_SMARTSCREEN'
-        )
-        'DISABLE_ALL' = @(
-            'GET_CONFIGURATION'
-            'GET_BACKUP_PATH'
-            'BACKUP_CONFIGURATION'
-            'DISABLE_WINDOWS_SMARTSCREEN'
-            'DISABLE_EDGE_SMARTSCREEN'
             'SHOW_SMARTSCREEN'
             'SHOW_POLICY_VALUES'
             'SHOW_POLICY_WARNING'
@@ -507,6 +454,9 @@
         # --------------------------------------------------
 
         'BACKUP' = @(
+            'GET_DEFENDER_PREFERENCES'
+            'GET_DEFENDER_CONFIGURATION'
+            'GET_REGISTRY_CONFIGURATION'
             'GET_CONFIGURATION'
             'GET_BACKUP_PATH'
             'BACKUP_CONFIGURATION'

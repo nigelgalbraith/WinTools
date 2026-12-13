@@ -40,6 +40,10 @@
             'Type' = 'StringArray'
             'Target' = 'CheckFiles'
         }
+        'source_extensions' = @{
+            'Type' = 'StringArray'
+            'Target' = 'SourceExtensions'
+        }
     }
 
 
@@ -148,6 +152,7 @@
                 'Functions' = '@config.ModuleFunctions'
                 'CheckFolders' = '@config.CheckFolders'
                 'CheckFiles' = '@config.CheckFiles'
+                'SourceExtensions' = '@config.SourceExtensions'
             }
             'Output' = 'Store'
             'Result' = 'FunctionUsage'

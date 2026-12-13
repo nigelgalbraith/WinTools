@@ -18,6 +18,28 @@ function Get-FunctionTargets {
 
 
 # ==================================================
+# SOURCE PARSING
+# ==================================================
+
+function Get-PowerShellAst {
+    param(
+        [string]$Path
+    )
+    $tokens = $null
+    $errors = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+        $Path,
+        [ref]$tokens,
+        [ref]$errors
+    )
+    if ($errors.Count -gt 0) {
+        throw "Unable to parse $Path`: $($errors[0].Message)"
+    }
+    return $ast
+}
+
+
+# ==================================================
 # FUNCTION DISCOVERY
 # ==================================================
 
@@ -30,17 +52,9 @@ function Get-ModuleFunctions {
     $folder = Join-Path $Root $ModuleFolder
     foreach ($module in $Modules) {
         Assert-SafeFileName -Name $module.Name
-        $path = Join-Path $folder $module.Name
-        $tokens = $null
-        $errors = $null
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile(
-            $path,
-            [ref]$tokens,
-            [ref]$errors
-        )
-        if ($errors.Count -gt 0) {
-            throw "Unable to parse $path`: $($errors[0].Message)"
-        }
+        $path = Get-FullFileSystemPath `
+            -Path (Join-Path $folder $module.Name)
+        $ast = Get-PowerShellAst -Path $path
         $functions = $ast.FindAll({
             param($node)
             $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
@@ -68,7 +82,8 @@ function Get-FunctionUsage {
         [string]$ModuleFolder,
         [object[]]$Functions,
         [string[]]$CheckFolders,
-        [string[]]$CheckFiles
+        [string[]]$CheckFiles,
+        [string[]]$SourceExtensions
     )
     $paths = @(
         foreach ($folder in (@($ModuleFolder) + $CheckFolders)) {
@@ -79,7 +94,7 @@ function Get-FunctionUsage {
                 -Recurse `
                 -ErrorAction Stop |
                 Where-Object {
-                    $_.Extension -in @('.ps1', '.psm1', '.psd1')
+                    $_.Extension -in $SourceExtensions
                 } |
                 Select-Object -ExpandProperty FullName
         }
@@ -90,16 +105,7 @@ function Get-FunctionUsage {
     )
     $references = @(
         foreach ($path in ($paths | Sort-Object -Unique)) {
-            $tokens = $null
-            $errors = $null
-            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
-                $path,
-                [ref]$tokens,
-                [ref]$errors
-            )
-            if ($errors.Count -gt 0) {
-                throw "Unable to parse $path`: $($errors[0].Message)"
-            }
+            $ast = Get-PowerShellAst -Path $path
             $commands = $ast.FindAll({
                 param($node)
                 $node -is [System.Management.Automation.Language.CommandAst]
@@ -121,6 +127,18 @@ function Get-FunctionUsage {
                 $node.StringConstantType -ne [System.Management.Automation.Language.StringConstantType]::BareWord
             }, $true)
             foreach ($string in $strings) {
+                if ($string.Value -notin $Functions.Name) {
+                    continue
+                }
+                if ($string.Parent -is [System.Management.Automation.Language.CommandAst]) {
+                    $commandName = $string.Parent.GetCommandName()
+                    if ($commandName -eq 'Export-ModuleMember') {
+                        continue
+                    }
+                    if ($commandName -eq $string.Value) {
+                        continue
+                    }
+                }
                 [PSCustomObject]@{
                     Name = $string.Value
                     Path = $path
@@ -194,14 +212,16 @@ function Show-FunctionUsage {
             ) -ForegroundColor $color
             foreach ($reference in $result.External) {
                 Write-Host (
-                    '    External: {0}:{1}' -f
+                    '    External ({0}): {1}:{2}' -f
+                    $reference.Type,
                     $reference.Path,
                     $reference.Line
                 ) -ForegroundColor White
             }
             foreach ($reference in $result.Internal) {
                 Write-Host (
-                    '    Internal: {0}:{1}' -f
+                    '    Internal ({0}): {1}:{2}' -f
+                    $reference.Type,
                     $reference.Path,
                     $reference.Line
                 ) -ForegroundColor White
@@ -216,6 +236,8 @@ function Show-FunctionUsage {
     Write-Host "External: $external" -ForegroundColor Green
     Write-Host "Internal: $internal" -ForegroundColor Cyan
     Write-Host "Unused: $unused" -ForegroundColor Yellow
+    Write-Host 'Unused means no matching usage was detected.' -ForegroundColor Yellow
+    Write-Host 'Static references do not establish runtime usage.' -ForegroundColor Yellow
 }
 
 
@@ -320,6 +342,7 @@ function Show-FunctionDocumentation {
 
 Export-ModuleMember -Function @(
     'Get-FunctionTargets'
+    'Get-PowerShellAst'
     'Get-ModuleFunctions'
     'Get-FunctionUsage'
     'Show-FunctionUsage'

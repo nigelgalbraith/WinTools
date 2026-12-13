@@ -111,6 +111,8 @@
         'RestoreConfirm' = 'Restore the selected trusted local Windows Update backup?'
         'ServiceConfirm' = 'Change the disabled update service to Manual startup?'
         'SelectedBackups' = @()
+        'RegistryConfiguration' = @()
+        'ServiceConfiguration' = $null
         'UpdateConfiguration' = $null
         'RestoreConfiguration' = $null
         'BackupDestination' = $null
@@ -434,7 +436,7 @@
         'REMOVE_UPDATE_OVERRIDES' = @{
             'Command' = 'Remove-WindowsUpdateOverrides'
             'Args' = @{
-                'Config' = '@config'
+                'RegistryProperties' = '@config.RegistryProperties'
             }
             'Output' = 'Host'
         }
@@ -480,10 +482,29 @@
         # CONFIGURATION BACKUP STEPS
         # --------------------------------------------------
 
+        'GET_REGISTRY_CONFIGURATION' = @{
+            'Command' = 'Get-RegistryConfiguration'
+            'Args' = @{
+                'RegistryProperties' = '@config.RegistryProperties'
+            }
+            'Output' = 'Store'
+            'Result' = 'RegistryConfiguration'
+        }
+        'GET_SERVICE_CONFIGURATION' = @{
+            'Command' = 'Get-ServiceConfiguration'
+            'Args' = @{
+                'Name' = '@config.ServiceName'
+                'RegistryPath' = '@config.ServiceRegistry'
+                'ComputerName' = '@config.ComputerName'
+            }
+            'Output' = 'Store'
+            'Result' = 'ServiceConfiguration'
+        }
         'GET_CONFIGURATION' = @{
             'Command' = 'Get-WindowsUpdateConfiguration'
             'Args' = @{
-                'Config' = '@config'
+                'Registry' = '@config.RegistryConfiguration'
+                'Service' = '@config.ServiceConfiguration'
             }
             'Output' = 'Store'
             'Result' = 'UpdateConfiguration'
@@ -516,6 +537,16 @@
             }
             'Output' = 'Store'
             'Result' = 'RestoreConfiguration'
+        }
+        'VALIDATE_RESTORE_CONFIGURATION' = @{
+            'Command' = 'Assert-WindowsUpdateConfiguration'
+            'Args' = @{
+                'Configuration' = '@config.RestoreConfiguration'
+                'ServiceName' = '@config.ServiceName'
+                'ComputerName' = '@config.ComputerName'
+                'RegistryProperties' = '@config.RegistryProperties'
+            }
+            'Output' = 'Discard'
         }
         'RESTORE_CONFIGURATION' = @{
             'Command' = 'Restore-WindowsUpdateConfiguration'
@@ -610,6 +641,8 @@
         # --------------------------------------------------
 
         'ENABLE_AUTOMATIC' = @(
+            'GET_REGISTRY_CONFIGURATION'
+            'GET_SERVICE_CONFIGURATION'
             'GET_CONFIGURATION'
             'GET_BACKUP_PATH'
             'BACKUP_CONFIGURATION'
@@ -617,6 +650,8 @@
             'SHOW_STATUS'
         )
         'ENABLE_SERVICE' = @(
+            'GET_REGISTRY_CONFIGURATION'
+            'GET_SERVICE_CONFIGURATION'
             'GET_CONFIGURATION'
             'GET_BACKUP_PATH'
             'BACKUP_CONFIGURATION'
@@ -625,6 +660,8 @@
             'SHOW_SERVICE'
         )
         'REMOVE_OVERRIDES' = @(
+            'GET_REGISTRY_CONFIGURATION'
+            'GET_SERVICE_CONFIGURATION'
             'GET_CONFIGURATION'
             'GET_BACKUP_PATH'
             'BACKUP_CONFIGURATION'
@@ -632,6 +669,8 @@
             'SHOW_STATUS'
         )
         'ENABLE_ALL' = @(
+            'GET_REGISTRY_CONFIGURATION'
+            'GET_SERVICE_CONFIGURATION'
             'GET_CONFIGURATION'
             'GET_BACKUP_PATH'
             'BACKUP_CONFIGURATION'
@@ -649,6 +688,8 @@
         # --------------------------------------------------
 
         'DISABLE_AUTOMATIC' = @(
+            'GET_REGISTRY_CONFIGURATION'
+            'GET_SERVICE_CONFIGURATION'
             'GET_CONFIGURATION'
             'GET_BACKUP_PATH'
             'BACKUP_CONFIGURATION'
@@ -657,6 +698,8 @@
             'SHOW_MANUAL_UPDATE_WARNING'
         )
         'STOP_SERVICE' = @(
+            'GET_REGISTRY_CONFIGURATION'
+            'GET_SERVICE_CONFIGURATION'
             'GET_CONFIGURATION'
             'GET_BACKUP_PATH'
             'BACKUP_CONFIGURATION'
@@ -664,6 +707,8 @@
             'SHOW_SERVICE'
         )
         'DISABLE_ALL' = @(
+            'GET_REGISTRY_CONFIGURATION'
+            'GET_SERVICE_CONFIGURATION'
             'GET_CONFIGURATION'
             'GET_BACKUP_PATH'
             'BACKUP_CONFIGURATION'
@@ -678,6 +723,8 @@
         # --------------------------------------------------
 
         'START_SERVICE' = @(
+            'GET_REGISTRY_CONFIGURATION'
+            'GET_SERVICE_CONFIGURATION'
             'GET_CONFIGURATION'
             'GET_BACKUP_PATH'
             'BACKUP_CONFIGURATION'
@@ -685,6 +732,8 @@
             'SHOW_SERVICE'
         )
         'RESTART_SERVICE' = @(
+            'GET_REGISTRY_CONFIGURATION'
+            'GET_SERVICE_CONFIGURATION'
             'GET_CONFIGURATION'
             'GET_BACKUP_PATH'
             'BACKUP_CONFIGURATION'
@@ -697,12 +746,17 @@
         # --------------------------------------------------
 
         'BACKUP' = @(
+            'GET_REGISTRY_CONFIGURATION'
+            'GET_SERVICE_CONFIGURATION'
             'GET_CONFIGURATION'
             'GET_BACKUP_PATH'
             'BACKUP_CONFIGURATION'
         )
         'RESTORE' = @(
             'READ_BACKUP'
+            'VALIDATE_RESTORE_CONFIGURATION'
+            'GET_REGISTRY_CONFIGURATION'
+            'GET_SERVICE_CONFIGURATION'
             'GET_CONFIGURATION'
             'GET_BACKUP_PATH'
             'BACKUP_CONFIGURATION'
@@ -715,6 +769,8 @@
         # --------------------------------------------------
 
         'PAUSE' = @(
+            'GET_REGISTRY_CONFIGURATION'
+            'GET_SERVICE_CONFIGURATION'
             'GET_CONFIGURATION'
             'GET_BACKUP_PATH'
             'BACKUP_CONFIGURATION'

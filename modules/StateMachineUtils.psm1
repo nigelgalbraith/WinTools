@@ -73,7 +73,9 @@ function Read-ToolConfig {
     param(
         [string]$Root,
         [hashtable]$Definition,
-        [string]$ComputerName
+        [string]$ComputerName,
+        [Parameter(Mandatory = $true)]
+        [string[]]$RequiredConstants
     )
     $data = Read-JsonFile -Path (Join-Path $Root $Definition.CONFIG_PATH)
     if ($null -eq $data -or $data -isnot [PSCustomObject] -or @($data.PSObject.Properties.Name).Count -ne 1 -or $null -eq $data.general -or $data.general -isnot [PSCustomObject]) {
@@ -175,6 +177,8 @@ function Read-ToolConfig {
         $config[$rule.Target] = $value
     }
     $config.ComputerName = $ComputerName
+    $config.Root = $Root
+    $config.RequiredConstants = @($RequiredConstants)
     if ($Definition.ContainsKey('DERIVED_PATHS')) {
         if ($Definition.DERIVED_PATHS -isnot [hashtable]) {
             throw 'DERIVED_PATHS must be a hashtable.'
@@ -285,11 +289,70 @@ function Resolve-PipelineSteps {
 # DEFINITION VALIDATION
 # ==================================================
 
+function Test-ToolCommandArguments {
+    param(
+        [string]$Command,
+        [hashtable]$Arguments,
+        [hashtable]$Config
+    )
+    $commandInfo = Get-Command -Name $Command -ErrorAction Stop
+    $null = Resolve-ToolArguments -Arguments $Arguments -Config $Config
+    if ($commandInfo.CommandType -in @('Application', 'ExternalScript')) {
+        return
+    }
+    if ($null -eq $commandInfo.Parameters) {
+        return
+    }
+    $parameterNames = @()
+    foreach ($key in $Arguments.Keys) {
+        if ($commandInfo.Parameters.ContainsKey($key)) {
+            $parameterNames += $commandInfo.Parameters[$key].Name
+            continue
+        }
+        $matches = @(
+            $commandInfo.Parameters.Values | Where-Object {
+                $_.Aliases -contains $key
+            }
+        )
+        if ($matches.Count -ne 1) {
+            throw "Unknown or ambiguous argument '$key' for command $Command."
+        }
+        $parameterNames += $matches[0].Name
+    }
+    if (@($parameterNames | Sort-Object -Unique).Count -ne $parameterNames.Count) {
+        throw "Duplicate parameter arguments for command $Command."
+    }
+    $parameterSets = @($commandInfo.ParameterSets)
+    if ($parameterSets.Count -eq 0) {
+        return
+    }
+    foreach ($parameterSet in $parameterSets) {
+        $available = @($parameterSet.Parameters | ForEach-Object { $_.Name })
+        $mandatory = @(
+            $parameterSet.Parameters |
+                Where-Object { $_.IsMandatory } |
+                ForEach-Object { $_.Name }
+        )
+        $unsupported = @(
+            $parameterNames | Where-Object { $_ -notin $available }
+        )
+        $missing = @(
+            $mandatory | Where-Object { $_ -notin $parameterNames }
+        )
+        if ($unsupported.Count -eq 0 -and $missing.Count -eq 0) {
+            return
+        }
+    }
+    throw "Arguments do not satisfy a valid parameter set for command $Command."
+}
+
+
 function Test-ToolDefinition {
     param(
         [hashtable]$Definition,
         [hashtable]$Config
     )
+    $ErrorActionPreference = 'Stop'
     foreach ($name in $Definition.DEPENDENCIES) {
         $null = Get-Command -Name $name -ErrorAction Stop
     }
@@ -360,8 +423,10 @@ function Test-ToolDefinition {
             if ($Config[$selection.ConfigKey] -isnot [array]) {
                 throw "Target selection configuration must be an array: $($selection.ConfigKey)"
             }
-            $null = Get-Command -Name $selection.Command -ErrorAction Stop
-            $null = Resolve-ToolArguments -Arguments $selection.Args -Config $Config
+            Test-ToolCommandArguments `
+                -Command $selection.Command `
+                -Arguments $selection.Args `
+                -Config $Config
         }
     }
     $steps = @()
@@ -390,8 +455,10 @@ function Test-ToolDefinition {
         if ($step.Args -isnot [hashtable]) {
             throw "Invalid arguments for pipeline command: $($step.Command)"
         }
-        $null = Get-Command -Name $step.Command -ErrorAction Stop
-        $null = Resolve-ToolArguments -Arguments $step.Args -Config $Config
+        Test-ToolCommandArguments `
+            -Command $step.Command `
+            -Arguments $step.Args `
+            -Config $Config
         if ($step.Output -notin @('Host', 'List', 'Table', 'Discard', 'Store')) {
             throw "Unsupported pipeline output: $($step.Output)"
         }
@@ -423,9 +490,13 @@ function Test-ToolDefinition {
         if ($statusConfig.Args -isnot [hashtable]) {
             throw 'Status command arguments must be a hashtable.'
         }
-        $null = Get-Command -Name $statusConfig.Command -ErrorAction Stop
-        $null = Resolve-ToolArguments -Arguments $statusConfig.Args -Config $Config
+        Test-ToolCommandArguments `
+            -Command $statusConfig.Command `
+            -Arguments $statusConfig.Args `
+            -Config $Config
     }
+    $null = Read-JsonFile `
+        -Path (Join-Path $Config.Root $Definition.CONFIG_DOC)
 }
 
 

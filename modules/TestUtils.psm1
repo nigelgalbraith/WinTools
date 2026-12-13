@@ -39,17 +39,14 @@ function Test-PipelineStructures {
             $config = Read-ToolConfig `
                 -Root $Root `
                 -Definition $definition `
-                -ComputerName $ComputerName
-            $config.Root = $Root
-            $config.RequiredConstants = @($RequiredConstants)
+                -ComputerName $ComputerName `
+                -RequiredConstants $RequiredConstants
             Import-ToolModules `
                 -Root $Root `
                 -Modules $definition.MODULE
             Test-ToolDefinition `
                 -Definition $definition `
                 -Config $config
-            $null = Read-JsonFile `
-                -Path (Join-Path $Root $definition.CONFIG_DOC)
             [PSCustomObject]@{
                 Tool   = $tool.Name
                 Status = 'PASS'

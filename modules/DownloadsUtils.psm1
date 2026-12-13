@@ -1,3 +1,6 @@
+
+#requires -Version 5.1
+
 # ==================================================
 # SOFTWARE LIST DISCOVERY
 # ==================================================
@@ -20,9 +23,7 @@ function Get-SoftwareListPath {
         [Parameter(Mandatory)]
         [System.IO.FileInfo]$SoftwareList
     )
-    if (-not (Test-Path -LiteralPath $SoftwareList.FullName -PathType Leaf -ErrorAction Stop)) {
-        throw "Software list does not exist: $($SoftwareList.FullName)"
-    }
+    Assert-RegularFile -Path $SoftwareList.FullName
     return $SoftwareList.FullName
 }
 
@@ -39,6 +40,7 @@ function Get-ConfiguredApplications {
     if (-not (Test-Path -LiteralPath $Path -ErrorAction Stop)) {
         return @()
     }
+    Assert-RegularFile -Path $Path
     Get-Content -LiteralPath $Path -ErrorAction Stop |
         ForEach-Object { $_.Trim() } |
         Where-Object { $_ -and -not $_.StartsWith('#') } |
@@ -55,18 +57,13 @@ function Get-DownloadsStatus {
         [Parameter(Mandatory)]
         [System.Collections.IDictionary]$Config
     )
-    $version = & $Config.WinGetCommand --version
-    if ($LASTEXITCODE -ne 0) {
-        throw 'Unable to determine WinGet version.'
-    }
-    $softwareListCount = 0
-    if (Test-Path -LiteralPath $Config.SoftwareListLocation -PathType Container -ErrorAction Stop) {
-        $softwareListCount = @(Get-ChildItem -LiteralPath $Config.SoftwareListLocation -Filter '*.txt' -File -ErrorAction Stop).Count
-    }
+    $version = Get-WinGetVersion -Command $Config.WinGetCommand
+    $softwareLists = @(Get-SoftwareLists `
+        -Path $Config.SoftwareListLocation)
     return [ordered]@{
         'WinGet version' = $version
         'Software list folder' = $Config.SoftwareListLocation
-        'Available software lists' = $softwareListCount
+        'Available software lists' = $softwareLists.Count
         'Download folder' = $Config.DownloadPath
         'Installation enabled' = $Config.Install
         'Silent installation' = $Config.SilentInstall
@@ -140,9 +137,7 @@ function Download-Applications {
         [Parameter(Mandatory)]
         [string]$Destination
     )
-    if (-not (Test-Path -LiteralPath $Destination -PathType Container)) {
-        throw "Download folder does not exist: $Destination"
-    }
+    Assert-Directory -Path $Destination
     foreach ($application in $Applications) {
         Write-Host "`nDownloading: $application" -ForegroundColor Cyan
         & $Command download --id $application --exact --source $Source --download-directory $Destination --accept-source-agreements --accept-package-agreements | Out-Host

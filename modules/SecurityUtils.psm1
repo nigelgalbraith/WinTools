@@ -82,27 +82,30 @@ function Enable-SecuritySetting {
         [Parameter(Mandatory)]
         [string]$Setting
     )
-    foreach ($path in $Config.RegistryProperties.Keys) {
-        if ($Config.RegistryProperties[$path] -notcontains $Setting) {
-            continue
+    $paths = @(
+        foreach ($path in $Config.RegistryProperties.Keys) {
+            if ($Config.RegistryProperties[$path] -contains $Setting) {
+                $path
+            }
         }
-        Set-RegistryValue `
-            -Path $path `
-            -Name $Setting `
-            -Value $Config.PolicyEnabled `
-            -Type $Config.PolicyType
-        $actual = Get-RegistrySnapshot `
-            -Path $path `
-            -Properties @($Setting)
-        if (-not $actual.Present -or
-            $actual.Value -ne $Config.PolicyEnabled -or
-            $actual.Type -ne $Config.PolicyType) {
-            throw "SmartScreen policy could not be verified: $Setting"
-        }
-        Write-Host "SmartScreen policy configured: $Setting" -ForegroundColor Green
-        return
+    )
+    if ($paths.Count -ne 1) {
+        throw "Unknown or ambiguous security setting: $Setting"
     }
-    throw "Unknown security setting: $Setting"
+    Set-RegistryValue `
+        -Path $paths[0] `
+        -Name $Setting `
+        -Value $Config.PolicyEnabled `
+        -Type $Config.PolicyType
+    $actual = Get-RegistrySnapshot `
+        -Path $paths[0] `
+        -Properties @($Setting)
+    if (-not $actual.Present -or
+        $actual.Value -ne $Config.PolicyEnabled -or
+        $actual.Type -ne $Config.PolicyType) {
+        throw "SmartScreen policy could not be verified: $Setting"
+    }
+    Write-Host "SmartScreen policy configured: $Setting" -ForegroundColor Green
 }
 
 
@@ -113,27 +116,7 @@ function Disable-SecuritySetting {
         [Parameter(Mandatory)]
         [string]$Setting
     )
-    foreach ($path in $Config.RegistryProperties.Keys) {
-        if ($Config.RegistryProperties[$path] -notcontains $Setting) {
-            continue
-        }
-        Set-RegistryValue `
-            -Path $path `
-            -Name $Setting `
-            -Value $Config.PolicyDisabled `
-            -Type $Config.PolicyType
-        $actual = Get-RegistrySnapshot `
-            -Path $path `
-            -Properties @($Setting)
-        if (-not $actual.Present -or
-            $actual.Value -ne $Config.PolicyDisabled -or
-            $actual.Type -ne $Config.PolicyType) {
-            throw "SmartScreen policy could not be verified: $Setting"
-        }
-        Write-Host "SmartScreen policy configured: $Setting" -ForegroundColor Yellow
-        return
-    }
-    throw "Unknown security setting: $Setting"
+    throw 'Disabling SmartScreen through this utility is not supported. Use the supported Windows or Edge security settings.'
 }
 
 
@@ -141,24 +124,31 @@ function Disable-SecuritySetting {
 # CONFIGURATION FUNCTIONS
 # ==================================================
 
-function Get-SecurityConfiguration {
+function Get-DefenderConfiguration {
     param(
-        [hashtable]$Config
+        [object]$Preferences,
+        [hashtable]$DefenderSettings
     )
-    $preferences = Get-MpPreference -ErrorAction Stop
     $defender = [ordered]@{}
-    foreach ($property in $Config.DefenderSettings.Keys) {
-        if ($null -eq $preferences.PSObject.Properties[$property] -or
-            $null -eq $preferences.$property) {
+    foreach ($property in $DefenderSettings.Keys) {
+        if ($null -eq $Preferences.PSObject.Properties[$property] -or
+            $null -eq $Preferences.$property) {
             throw "Defender preference unavailable: $property"
         }
-        $defender[$property] = $preferences.$property
+        $defender[$property] = $Preferences.$property
     }
-    $registry = @(Get-RegistryConfiguration `
-        -RegistryProperties $Config.RegistryProperties)
+    return $defender
+}
+
+
+function Get-SecurityConfiguration {
+    param(
+        [System.Collections.IDictionary]$Defender,
+        [object[]]$Registry
+    )
     return [ordered]@{
-        Defender = $defender
-        Registry = $registry
+        Defender = $Defender
+        Registry = $Registry
     }
 }
 
@@ -173,5 +163,6 @@ Export-ModuleMember -Function @(
     'Get-SecurityMenuStatus'
     'Enable-SecuritySetting'
     'Disable-SecuritySetting'
+    'Get-DefenderConfiguration'
     'Get-SecurityConfiguration'
 )

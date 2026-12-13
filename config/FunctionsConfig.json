@@ -24,6 +24,11 @@
         ],
         "check_files": [
             "ToolLoader.ps1"
+        ],
+        "source_extensions": [
+            ".ps1",
+            ".psm1",
+            ".psd1"
         ]
     }
 }
