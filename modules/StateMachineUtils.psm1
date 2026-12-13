@@ -240,25 +240,86 @@ function Read-ToolConfig {
 # PIPELINE EXECUTION
 # ==================================================
 
+function Resolve-ToolArgumentValue {
+    param(
+        [object]$Value,
+        [hashtable]$Config,
+        [switch]$ValidateOnly
+    )
+    if ($Value -is [array]) {
+        $values = @(
+            foreach ($item in $Value) {
+                $resolvedItem = Resolve-ToolArgumentValue `
+                    -Value $item `
+                    -Config $Config `
+                    -ValidateOnly:$ValidateOnly
+                ,$resolvedItem
+            }
+        )
+        return ,$values
+    }
+    if ($Value -isnot [string]) {
+        return ,$Value
+    }
+    if ($Value -eq '@config') {
+        return $Config
+    }
+    if (-not $Value.StartsWith('@config.')) {
+        return $Value
+    }
+    $reference = $Value
+    $parts = @($reference.Substring(8) -split '\.')
+    if (@($parts | Where-Object {
+        [string]::IsNullOrWhiteSpace($_)
+    }).Count -gt 0) {
+        throw "Invalid configuration reference: $reference"
+    }
+    if (-not $Config.ContainsKey($parts[0])) {
+        throw "Unknown configuration reference: $reference"
+    }
+    $resolved = $Config[$parts[0]]
+    for ($index = 1; $index -lt $parts.Count; $index++) {
+        $name = $parts[$index]
+        if ($null -eq $resolved) {
+            if ($ValidateOnly) {
+                return ,$null
+            }
+            throw "Configuration reference has not been populated: $reference"
+        }
+        if ($resolved -is [System.Collections.IDictionary]) {
+            if (-not $resolved.Contains($name)) {
+                throw "Unknown configuration property: $reference"
+            }
+            $resolved = $resolved[$name]
+        }
+        elseif ($resolved -is [PSCustomObject]) {
+            $property = $resolved.PSObject.Properties[$name]
+            if ($null -eq $property) {
+                throw "Unknown configuration property: $reference"
+            }
+            $resolved = $property.Value
+        }
+        else {
+            throw "Invalid nested configuration reference: $reference"
+        }
+    }
+    return ,$resolved
+}
+
+
 function Resolve-ToolArguments {
     param(
         [hashtable]$Arguments,
-        [hashtable]$Config
+        [hashtable]$Config,
+        [switch]$ValidateOnly
     )
+    $ErrorActionPreference = 'Stop'
     $resolved = @{}
     foreach ($key in $Arguments.Keys) {
-        $value = $Arguments[$key]
-        if ($value -is [string] -and $value -eq '@config') {
-            $value = $Config
-        }
-        elseif ($value -is [string] -and $value.StartsWith('@config.')) {
-            $name = $value.Substring(8)
-            if (-not $Config.ContainsKey($name)) {
-                throw "Unknown configuration reference: $value"
-            }
-            $value = $Config[$name]
-        }
-        $resolved[$key] = $value
+        $resolved[$key] = Resolve-ToolArgumentValue `
+            -Value $Arguments[$key] `
+            -Config $Config `
+            -ValidateOnly:$ValidateOnly
     }
     return $resolved
 }
@@ -310,7 +371,10 @@ function Test-ToolCommandArguments {
         [hashtable]$Config
     )
     $commandInfo = Get-Command -Name $Command -ErrorAction Stop
-    $null = Resolve-ToolArguments -Arguments $Arguments -Config $Config
+    $null = Resolve-ToolArguments `
+        -Arguments $Arguments `
+        -Config $Config `
+        -ValidateOnly
     if ($commandInfo.CommandType -in @('Application', 'ExternalScript')) {
         return
     }

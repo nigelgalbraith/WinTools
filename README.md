@@ -5,6 +5,7 @@ Menu-driven PowerShell toolkit for Windows administration, maintenance and autom
 
 The toolkit uses a configuration-driven architecture with reusable execution steps, grouped pipelines, explicit result passing and shared utility modules.
 
+
 ## Requirements
 
 - Windows 11.
@@ -16,6 +17,7 @@ The toolkit uses a configuration-driven architecture with reusable execution ste
 - WinGet for application search, download and installation.
 
 Run the toolkit from a trusted local repository.
+
 
 ## Running the Toolkit
 
@@ -32,6 +34,7 @@ Alternatively, from Windows PowerShell in the repository root:
 ```
 
 The loader requests administrator privileges through Windows UAC when required.
+
 
 ## Available Tools
 
@@ -59,11 +62,20 @@ The standard printing system reset retains installed printers and drivers.
 
 The full printer reset removes installed printer queues and attempts to remove unused printer drivers.
 
-Spool file clearing requires a verified backup of the selected files before deletion.
+Spool file clearing requires a verified backup before deletion.
 
-Queue backup, clearing and restoration attempt to recover the original running service state when an operation fails.
+The current spool files are checked against the verified backup before removal.
+
+Selected queue backups are validated before restoration.
+
+Queue restoration attempts to recover the original queue following a failed extraction.
+
+Automatic spooler restart is suppressed when safe queue recovery cannot be established.
 
 Resetting individual printer queues cancels pending jobs without backing them up.
+
+Service timeouts, backup filename prefixes and timestamp formats are configurable.
+
 
 ### Windows Security
 
@@ -72,7 +84,7 @@ Resetting individual printer queues cancels pending jobs without backing them up
 - View combined security information.
 - Enable Windows SmartScreen.
 - Enable Edge SmartScreen.
-- Enable configured SmartScreen protections.
+- Enable all configured SmartScreen protections, including Edge PUA protection.
 - Manage protection through Windows Security settings.
 - Back up security configuration.
 - Open the backup folder.
@@ -81,7 +93,12 @@ Automated antivirus and SmartScreen disabling are not included.
 
 Security configuration backups contain selected Defender preferences and SmartScreen registry settings.
 
+Configuration backups are created before supported SmartScreen policy changes.
+
 Registry policy values do not necessarily represent effective protection.
+
+Backup filename prefixes and timestamp formats are configurable.
+
 
 ### Windows Updates
 
@@ -100,9 +117,20 @@ Registry policy values do not necessarily represent effective protection.
 - Open Windows Update settings.
 - Open the backup folder.
 
+Selected configuration backups are validated before restoration.
+
+A backup of the current configuration is created before restoration.
+
+Registry and service restoration are defined as separate execution steps.
+
+Restoration completion is reported after the configured verification steps succeed.
+
 Windows may restart the update service when required.
 
 Install Windows security updates regularly.
+
+Service timeouts, backup filename prefixes and timestamp formats are configurable.
+
 
 ### Application Downloads and Installation
 
@@ -127,15 +155,18 @@ Application installation can be disabled through configuration without disabling
 
 Silent installation is configurable and depends on installer support.
 
+
 ### File Management
 
 Provides a separate menu-driven utility for filesystem operations defined by FileManagementConstants.psd1.
+
 
 ### Function Analysis
 
 - Discover functions defined in PowerShell modules.
 - Select individual modules or all configured modules.
 - Analyse internal and external function references.
+- Identify possible quoted function references.
 - Identify functions with no detected references.
 - Display function source locations.
 - Display function parameters.
@@ -145,7 +176,23 @@ Function analysis uses the PowerShell abstract syntax tree (AST).
 
 Source directories, individual source files and source extensions are configurable.
 
+Function usage classifications:
+
+| Status | Description |
+|---|---|
+| EXTERNAL | A matching command or pipeline reference was detected outside the defining source file |
+| INTERNAL | A matching command or pipeline reference was detected within the defining source file |
+| POSSIBLE | An unconfirmed quoted reference was detected |
+| UNUSED | No matching reference was detected |
+
+Module export declarations are excluded from usage analysis.
+
+Possible references are displayed separately from detected command and pipeline references.
+
 Static analysis does not establish actual runtime usage.
+
+An UNUSED result does not establish that a function can safely be removed.
+
 
 ### Pipeline Tests
 
@@ -153,11 +200,41 @@ Static analysis does not establish actual runtime usage.
 - Load tool constants.
 - Validate application configuration.
 - Load required utility modules.
-- Validate pipeline structures.
+- Validate tool definitions.
+- Validate reusable pipeline steps.
+- Validate individual pipeline states.
 - Display individual validation results.
-- Display passed and failed totals.
+- Display definition, pipeline and failure totals.
+- Report skipped pipeline states when preparation fails.
 
 Pipeline tests perform structural validation without executing administrative application pipelines.
+
+Individual pipeline states are reported separately.
+
+Validation statuses:
+
+| Status | Description |
+|---|---|
+| PASS | Structural validation completed successfully |
+| FAIL | A validation or preparation error was detected |
+| SKIPPED | Validation could not proceed because a prerequisite failed |
+
+Failed or skipped validation results prevent a successful overall test result.
+
+
+## Standalone Applications
+
+Standalone applications are maintained separately from the main menu-driven toolkit.
+
+The applications directory includes:
+
+- FileCopyTool.
+- DuplicateRemovalTool.
+- GenerateSoftwareListWinGet.
+- GenerateSoftwareListHTML.
+
+Standalone application configuration and execution are managed within their respective application directories.
+
 
 ## Menu Navigation
 
@@ -170,6 +247,7 @@ Option `0` in the main menu exits the toolkit.
 
 Tools supporting target selection may provide individual selections and an All option.
 
+
 ## Repository Structure
 
 Main toolkit structure:
@@ -180,6 +258,8 @@ WinPowershellTools/
 ├── ToolLoader.ps1
 ├── README.md
 ├── applications/
+│   ├── DuplicateRemovalTool/
+│   ├── FileCopyTool/
 │   ├── GenerateSoftwareListWinGet/
 │   └── GenerateSoftwareListHTML/
 ├── config/
@@ -223,6 +303,7 @@ WinPowershellTools/
     └── ZipUtils.psm1
 ```
 
+
 ## Architecture
 
 ### Tool Loader
@@ -242,6 +323,7 @@ WinPowershellTools/
 The loader does not define individual application pipelines.
 
 Application workflow is defined in the corresponding constants file.
+
 
 ### Tool Constants
 
@@ -266,7 +348,10 @@ Each tool has a corresponding PowerShell data file in the `constants` directory.
 
 `MODULE` may identify a single utility module, multiple utility modules or no additional module.
 
-Constants files define application configuration, workflow and execution ordering.
+Constants files define fixed application configuration, workflow and execution ordering.
+
+User-editable settings are defined in JSON configuration files.
+
 
 ### Configuration
 
@@ -274,31 +359,51 @@ JSON files in the `config` directory contain user-editable application settings.
 
 Configuration files contain no executable code.
 
-Example:
+Example printer configuration:
 
 ```json
 {
     "general": {
         "backup_location": "%USERPROFILE%\\Desktop",
         "backup_folder": "PrinterBackups",
-        "menu_width": 60
+        "menu_width": 60,
+        "service_timeout": 30,
+        "backup_prefix": "PrinterSpoolBackup",
+        "restore_prefix": "PreRestoreBackup",
+        "configuration_backup_prefix": "PrinterConfigurationBackup",
+        "timestamp_format": "yyyy-MM-dd_HH-mm-ss-fff"
     }
 }
 ```
 
-Common configuration fields:
+Common administrative configuration fields:
 
 | Field | Description |
 |---|---|
 | backup_location | Absolute filesystem directory path |
 | backup_folder | Backup folder name within the configured location |
 | menu_width | Console menu width, integer 40 to 160 |
+| backup_prefix | Filename prefix for generated backups |
+| timestamp_format | Date and time format appended to backup filenames |
 
-Windows Updates also provides:
+Printer Management and Windows Updates also provide:
 
 | Field | Description |
 |---|---|
 | service_timeout | Service operation timeout in seconds, integer 1 to 300 |
+
+Printer Management also provides:
+
+| Field | Description |
+|---|---|
+| restore_prefix | Filename prefix for pre-restore print queue backups |
+| configuration_backup_prefix | Filename prefix for printer configuration backups |
+
+Backup prefixes must be valid single filesystem names.
+
+Timestamp formats must use permitted date and time format characters and produce valid filenames.
+
+Use sufficient timestamp precision to avoid filename collisions.
 
 Application Downloads provides:
 
@@ -335,11 +440,15 @@ Supported validation types:
 - FolderName
 - Integer
 - Boolean
+- String
 - StringArray
+
+String and StringArray validation rules may include a regular expression pattern.
 
 Directory paths support Windows environment variables, local drives and accessible network shares.
 
 Relative paths are used only where the corresponding configuration field permits them.
+
 
 ### Configuration Documentation
 
@@ -366,6 +475,9 @@ Documentation uses a consistent nested structure:
 - EXAMPLE provides valid example configuration values.
 
 Configuration documentation is available through the standard `H` menu option.
+
+Configuration documentation must be updated whenever configuration fields or validation requirements change.
+
 
 ### Pipeline Steps
 
@@ -422,6 +534,11 @@ The first passes the complete configuration dictionary.
 
 The second passes an individual configuration value or previously stored result.
 
+Stored results replace the previous value of their destination configuration key.
+
+Store does not append values to existing configuration collections.
+
+
 ### Pipeline States
 
 Pipeline states group reusable execution steps into individual or combined operations.
@@ -443,11 +560,16 @@ Functions return values that are stored and passed explicitly to subsequent step
 
 Combined operations reuse existing pipeline steps wherever practical.
 
+Independent application operations should be coordinated through pipeline states rather than application-specific orchestration functions.
+
+Validation, backup preparation, destructive operations and completion reporting must occur in the required order.
+
+
 ### Target Selection
 
 Menu actions may define a TargetSelection configuration.
 
-Example:
+Example using object targets:
 
 ```powershell
 'TargetSelection' = @{
@@ -460,17 +582,35 @@ Example:
 }
 ```
 
+Example using string targets:
+
+```powershell
+'TargetSelection' = @{
+    'Title' = 'SELECT MODULE'
+    'Command' = 'Write-Output'
+    'Args' = @{
+        'InputObject' = '@config.Modules'
+    }
+    'ConfigKey' = 'SelectedModules'
+    'AllLabel' = 'All'
+}
+```
+
 Target selection supports:
 
 - Explicit target discovery commands.
 - Named discovery arguments.
 - Configurable display properties.
+- String and object targets.
 - Individual target selection.
 - Optional All selection.
 - Optional discovery pipelines.
 - Storage of selected targets in configuration.
 
 The loader coordinates target selection using shared display functions.
+
+Additional target preparation functions are unnecessary when existing commands can provide the required targets directly.
+
 
 ### Utility Modules
 
@@ -495,6 +635,7 @@ Functions may retain internal validation, error handling and transaction protect
 
 Application workflow should remain explicit in the pipeline.
 
+
 ### Error Handling
 
 Administrative operations use terminating errors wherever practical.
@@ -503,7 +644,12 @@ Failed pipeline steps stop subsequent execution.
 
 Errors do not automatically reverse earlier successful operations.
 
-Operations requiring a protected filesystem or service transaction may use internal try/finally blocks to attempt cleanup and service recovery.
+Operations requiring a protected filesystem or service transaction may use internal try/catch/finally blocks to attempt cleanup and service recovery.
+
+Recovery failures must be reported rather than presented as successful operations.
+
+Successful structural validation does not establish that all runtime argument values or operating system conditions will be valid.
+
 
 ## Adding a New Tool
 
@@ -543,6 +689,7 @@ To include the new tool in Pipeline Tests, add its constants filename to TestsCo
 
 To include its specialist module in Function Analysis, add its module filename to FunctionsConfig.json.
 
+
 ## Coding Conventions
 
 - Windows PowerShell 5.1 compatibility.
@@ -567,6 +714,9 @@ To include its specialist module in Function Analysis, add its module filename t
 - Terminating errors for administrative operations.
 - No unnecessary wrappers or duplicated implementations.
 - No hidden application workflow where explicit pipeline steps are appropriate.
+- User-editable settings belong in JSON configuration files.
+- Fixed application constants belong in the corresponding constants file.
+- Verified backups must precede supported destructive filesystem operations.
 - No credentials or private machine-specific information in public repository configuration.
 
 Standard section comments:
@@ -585,6 +735,7 @@ Standard subsection comments:
 # --------------------------------------------------
 ```
 
+
 ## Backups
 
 Backup locations are configured independently for each tool through its JSON configuration file.
@@ -595,13 +746,35 @@ The backup path is constructed by combining:
 backup_location + backup_folder
 ```
 
-Example configuration values:
+Default configuration values:
 
 | Tool | Backup location | Backup folder |
 |---|---|---|
 | Printers | %USERPROFILE%\Desktop | PrinterBackups |
 | Security | %USERPROFILE%\Desktop | SecurityBackups |
 | Windows Updates | %USERPROFILE%\Desktop | WindowsUpdateBackups |
+
+Default backup filename prefixes:
+
+| Backup type | Prefix |
+|---|---|
+| Print queue | PrinterSpoolBackup |
+| Print queue before restoration | PreRestoreBackup |
+| Printer configuration | PrinterConfigurationBackup |
+| Windows Security | WindowsSecurityState |
+| Windows Update | WindowsUpdateState |
+
+Default timestamp format:
+
+```text
+yyyy-MM-dd_HH-mm-ss-fff
+```
+
+Backup filename prefixes and timestamp formats are configurable.
+
+Changing a backup prefix may prevent previously generated backups from appearing in the corresponding backup selection menu.
+
+Existing backup files are not automatically renamed.
 
 The Desktop is a configurable location, not a hardcoded application requirement.
 
@@ -614,7 +787,12 @@ Example using an alternative drive:
     "general": {
         "backup_location": "D:\\Backups",
         "backup_folder": "PrinterBackups",
-        "menu_width": 60
+        "menu_width": 60,
+        "service_timeout": 30,
+        "backup_prefix": "PrinterSpoolBackup",
+        "restore_prefix": "PreRestoreBackup",
+        "configuration_backup_prefix": "PrinterConfigurationBackup",
+        "timestamp_format": "yyyy-MM-dd_HH-mm-ss-fff"
     }
 }
 ```
@@ -632,7 +810,12 @@ Example using a network share:
     "general": {
         "backup_location": "\\\\Server\\Share\\Backups",
         "backup_folder": "PrinterBackups",
-        "menu_width": 60
+        "menu_width": 60,
+        "service_timeout": 30,
+        "backup_prefix": "PrinterSpoolBackup",
+        "restore_prefix": "PreRestoreBackup",
+        "configuration_backup_prefix": "PrinterConfigurationBackup",
+        "timestamp_format": "yyyy-MM-dd_HH-mm-ss-fff"
     }
 }
 ```
@@ -653,6 +836,35 @@ Existing backups are retained.
 
 Changing the configured location does not move existing backup files.
 
+
+### ZIP Backup Verification
+
+Verified ZIP backups are created using a temporary pending filename.
+
+Verification checks:
+
+- Archive entry count.
+- Duplicate archive filenames.
+- Archive entry filenames.
+- Source file lengths.
+- Archive entry lengths.
+- SHA256 hashes of source files and archived contents.
+
+A verified archive is published to its final backup destination after verification succeeds.
+
+Archive restoration validates supported filenames, permitted extensions and duplicate entries.
+
+Archive entries are decompressed and their resulting lengths are checked.
+
+Extraction does not overwrite existing destination files.
+
+Failed extraction attempts to remove files created during that extraction operation.
+
+Cleanup failures are reported.
+
+Archive validation does not authenticate the origin of a selected backup.
+
+
 ### Printer Backups
 
 Printer backups include:
@@ -663,7 +875,22 @@ Printer backups include:
 
 Spool file deletion uses the selected file list supplied to the verified backup operation.
 
+The backup is checked against the selected spool files again before deletion.
+
+Changes to the spool file list after backup preparation are detected.
+
+The existing print queue is backed up before restoration when spool files are present.
+
+Failed restoration attempts to recover the original queue when recovery can proceed safely.
+
+If recovery cannot be verified, automatic spooler restart is suppressed.
+
+Partial deletion or unsuccessful recovery may require manual intervention.
+
 Printer configuration backups are created before supported printer removal and restoration operations.
+
+PrintBRM configuration exports are checked for successful command completion and non-empty output files.
+
 
 ### Security Backups
 
@@ -678,6 +905,7 @@ Security configuration backups are provided for inspection and record keeping.
 
 Automatic security configuration restoration is not implemented.
 
+
 ### Windows Update Backups
 
 Windows Update backups contain:
@@ -689,7 +917,16 @@ Windows Update backups contain:
 
 Selected backups are validated before restoration.
 
-A backup of the current configuration is created before supported restoration operations.
+Validation includes the expected computer, required backup properties, registry snapshot structure and service configuration.
+
+A backup of the current configuration is created before restoration.
+
+Registry and service restoration are separate pipeline operations.
+
+Restoration verification occurs before completion reporting.
+
+Automatic rollback of the entire restoration operation is not implemented.
+
 
 ### Backup Security
 
@@ -698,6 +935,9 @@ Only restore trusted backups.
 Backup files may contain computer-specific information, printer details or print job contents.
 
 Do not commit generated backups to the public repository.
+
+Backup integrity verification does not establish that an externally supplied backup is trustworthy.
+
 
 ## Validation and Testing
 
@@ -734,25 +974,60 @@ Validation does not execute administrative pipelines or create backup directorie
 
 Command argument validation does not guarantee valid runtime argument values, dynamic parameters or successful administrative operations.
 
+
 ### Pipeline Tests
 
 The Pipeline Tests utility allows individual or combined structural validation of configured tool definitions.
 
+Tool definitions and individual pipeline states are validated separately.
+
+Reusable pipeline step validation failures are reported.
+
+A preparation failure produces a failed definition result and skipped results for pipeline states that could not be validated.
+
+Each pipeline state receives its own validation result.
+
 Results are displayed separately from the validation operation.
 
-Failed structural validation produces a failure result.
+The summary distinguishes:
+
+- Tool definition results.
+- Reusable pipeline step failures.
+- Pipeline states checked.
+- Passed pipeline states.
+- Failed pipeline states.
+- Skipped pipeline states.
+
+Failed or skipped results prevent successful overall test completion.
+
+Structural validation does not execute the selected pipelines.
+
+A PASS result does not establish that the associated administrative operation will succeed.
+
 
 ### Function Analysis
 
 The Function Analysis utility provides static source inspection.
 
-It distinguishes internal and external references and displays functions with no detected usage.
+It distinguishes:
 
-Quoted references may produce false positives.
+- External command and pipeline references.
+- Internal command and pipeline references.
+- Possible quoted references.
+- Functions with no detected references.
+
+Function discovery and usage inspection use the PowerShell AST.
+
+Module export declarations are not treated as function usage.
+
+Quoted references are not treated as confirmed invocations.
+
+Static pipeline command references indicate configured usage, not actual runtime execution.
 
 Dynamic command invocation may not be detected.
 
 An UNUSED result is not sufficient evidence that a function can safely be removed.
+
 
 ### Runtime Testing
 
@@ -764,15 +1039,23 @@ Runtime testing should include:
 
 - Tool loading and menu navigation.
 - Configuration help.
+- Configuration field validation.
 - Target selection and cancellation.
 - Pipeline result passing.
+- Individual pipeline validation reporting.
 - Backup creation and verification.
+- Backup prefix filtering.
+- Configurable backup filenames.
 - Service control and recovery.
+- Service timeout handling.
 - Registry configuration changes.
 - Backup restoration.
+- Failed ZIP extraction and cleanup.
+- Failed print queue restoration and recovery.
 - Error handling.
 - Application search, download and installation.
 - Function analysis and documentation extraction.
+
 
 ## Limitations
 
@@ -785,8 +1068,11 @@ Runtime testing should include:
 - Printer configuration restoration may not recover every printer or driver.
 - Windows may reject restored print queue files.
 - Failed print queue restoration may require manual recovery from a backup.
+- Automatic spooler restart may be suppressed following unsuccessful queue recovery.
 - Protected or in-use printer drivers may remain installed.
+- ZIP validation does not authenticate backup origin.
 - Security configuration backups do not currently have a restore operation.
+- Automated SmartScreen disabling is not implemented.
 - SmartScreen registry policies do not necessarily represent effective protection.
 - Tamper Protection and managed policies may prevent security configuration changes.
 - Windows Update policies may be reapplied by Group Policy.
@@ -795,6 +1081,7 @@ Runtime testing should include:
 - Backup locations must be accessible to the elevated Windows user.
 - Mapped network drives may not be available within an elevated PowerShell session.
 - Filesystem reparse points are rejected by applicable path validation.
+- Changing backup prefixes may affect discovery of previously created backups.
 - Administrator elevation remains subject to the machine's PowerShell execution policy.
 - WinGet operations depend on source availability and installer support.
 - Static function analysis cannot detect every runtime invocation.
@@ -802,6 +1089,7 @@ Runtime testing should include:
 - Structural validation does not guarantee successful runtime execution.
 
 Install Windows security updates regularly.
+
 
 ## Repository Security
 

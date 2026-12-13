@@ -98,8 +98,6 @@
         'StartupDisabled' = 'Disabled'
         'SelectedPrinters' = @()
         'SelectedBackups' = @()
-        'QueueBackups' = @()
-        'BackupPrefixes' = @()
         'PrintJobs' = @()
         'InstalledPrinters' = @()
         'InstalledDrivers' = @()
@@ -275,10 +273,14 @@
             'ExecuteState' = 'RESTORE_QUEUE'
             'TargetSelection' = @{
                 'Title' = 'SELECT PRINT QUEUE BACKUP'
-                'DiscoveryState' = 'DISCOVER_QUEUE_BACKUPS'
-                'Command' = 'Write-Output'
+                'Command' = 'Get-BackupFiles'
                 'Args' = @{
-                    'InputObject' = '@config.QueueBackups'
+                    'Path' = '@config.BackupPath'
+                    'Filter' = '@config.BackupFilter'
+                    'Prefixes' = @(
+                        '@config.BackupPrefix'
+                        '@config.RestorePrefix'
+                    )
                 }
                 'ConfigKey' = 'SelectedBackups'
                 'DisplayProperty' = 'Name'
@@ -530,45 +532,6 @@
             }
             'Output' = 'Host'
         }
-        'RESTART_SPOOLER' = @{
-            'Command' = 'Restart-SystemService'
-            'Args' = @{
-                'Name' = '@config.ServiceName'
-                'Timeout' = '@config.ServiceTimeout'
-            }
-            'Output' = 'Host'
-        }
-
-        # --------------------------------------------------
-        # BACKUP DISCOVERY STEPS
-        # --------------------------------------------------
-
-        'GET_QUEUE_BACKUP_PREFIX' = @{
-            'Command' = 'Write-Output'
-            'Args' = @{
-                'InputObject' = '@config.BackupPrefix'
-            }
-            'Output' = 'Store'
-            'Result' = 'BackupPrefixes'
-        }
-        'GET_QUEUE_RESTORE_PREFIX' = @{
-            'Command' = 'Write-Output'
-            'Args' = @{
-                'InputObject' = '@config.RestorePrefix'
-            }
-            'Output' = 'Store'
-            'Result' = 'BackupPrefixes'
-        }
-        'GET_QUEUE_BACKUPS' = @{
-            'Command' = 'Get-BackupFiles'
-            'Args' = @{
-                'Path' = '@config.BackupPath'
-                'Filter' = '@config.BackupFilter'
-                'Prefixes' = '@config.BackupPrefixes'
-            }
-            'Output' = 'Store'
-            'Result' = 'QueueBackups'
-        }
 
         # --------------------------------------------------
         # PRINT QUEUE STEPS
@@ -734,18 +697,9 @@
             'SHOW_SERVICE'
         )
         'RESTART' = @(
-            'RESTART_SPOOLER'
+            'STOP_SPOOLER'
+            'START_SPOOLER'
             'SHOW_SERVICE'
-        )
-
-        # --------------------------------------------------
-        # BACKUP DISCOVERY PIPELINES
-        # --------------------------------------------------
-
-        'DISCOVER_QUEUE_BACKUPS' = @(
-            'GET_QUEUE_BACKUP_PREFIX'
-            'GET_QUEUE_RESTORE_PREFIX'
-            'GET_QUEUE_BACKUPS'
         )
 
         # --------------------------------------------------
@@ -831,7 +785,8 @@
             'GET_PRINTERS'
             'GET_DRIVERS'
             'REMOVE_DRIVERS'
-            'RESTART_SPOOLER'
+            'STOP_SPOOLER'
+            'START_SPOOLER'
             'GET_STATUS'
             'SHOW_STATUS'
         )
