@@ -1,7 +1,13 @@
+
 {
     "general": {
         "backup_location": "%USERPROFILE%\\Desktop",
         "backup_folder": "PrinterBackups",
-        "menu_width": 60
+        "menu_width": 60,
+        "service_timeout": 30,
+        "backup_prefix": "PrinterSpoolBackup",
+        "restore_prefix": "PreRestoreBackup",
+        "configuration_backup_prefix": "PrinterConfigurationBackup",
+        "timestamp_format": "yyyy-MM-dd_HH-mm-ss-fff"
     }
 }

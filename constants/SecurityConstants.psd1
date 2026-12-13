@@ -35,6 +35,15 @@
             'Maximum' = 160
             'Target' = 'MenuWidth'
         }
+        'backup_prefix' = @{
+            'Type' = 'FolderName'
+            'Target' = 'BackupPrefix'
+        }
+        'timestamp_format' = @{
+            'Type' = 'String'
+            'Pattern' = '^[yMdHhmsfF_-]+$'
+            'Target' = 'TimestampFormat'
+        }
     }
 
 
@@ -59,7 +68,6 @@
         'ConfirmResponse' = 'Y'
         'RestorePrompt' = 'Select a backup'
         'CancelLabel' = 'Cancel'
-        'TimestampFormat' = 'yyyy-MM-dd_HH-mm-ss-fff'
         'WindowsPath' = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'
         'EdgePath' = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'
         'SecuritySettings' = 'windowsdefender:'
@@ -85,7 +93,6 @@
         }
         'PolicyEnabled' = 1
         'PolicyType' = 'DWord'
-        'BackupPrefix' = 'WindowsSecurityState'
         'BackupExtension' = '.json'
         'BackupFilter' = '*.json'
         'MAPSStates' = @{
@@ -302,6 +309,14 @@
             }
             'Output' = 'Host'
         }
+        'ENABLE_EDGE_PUA' = @{
+            'Command' = 'Enable-SecuritySetting'
+            'Args' = @{
+                'Config' = '@config'
+                'Setting' = 'SmartScreenPuaEnabled'
+            }
+            'Output' = 'Host'
+        }
 
         # --------------------------------------------------
         # CONFIGURATION BACKUP STEPS
@@ -365,9 +380,9 @@
         # --------------------------------------------------
 
         'OPEN_SECURITY_SETTINGS' = @{
-            'Command' = 'Start-Process'
+            'Command' = 'Open-SystemSettings'
             'Args' = @{
-                'FilePath' = '@config.SecuritySettings'
+                'URI' = '@config.SecuritySettings'
             }
             'Output' = 'Host'
         }
@@ -444,6 +459,7 @@
             'BACKUP_CONFIGURATION'
             'ENABLE_WINDOWS_SMARTSCREEN'
             'ENABLE_EDGE_SMARTSCREEN'
+            'ENABLE_EDGE_PUA'
             'SHOW_SMARTSCREEN'
             'SHOW_POLICY_VALUES'
             'SHOW_POLICY_WARNING'

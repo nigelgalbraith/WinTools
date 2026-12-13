@@ -4,14 +4,24 @@
         "general": {
             "backup_location": "Absolute filesystem directory path in which the backup folder is created. Supports environment variables, local drives and accessible network shares.",
             "backup_folder": "Single folder name beneath the configured backup location. Stores print queue and printer configuration backups. Existing backups are retained.",
-            "menu_width": "Width of the utility menu. Must be an integer between 40 and 160."
+            "menu_width": "Width of the utility menu. Must be an integer between 40 and 160.",
+            "service_timeout": "Maximum time in seconds to wait for a Print Spooler service state transition. Must be an integer between 1 and 300.",
+            "backup_prefix": "Filename prefix for print queue ZIP backups. Must be a valid single filesystem name.",
+            "restore_prefix": "Filename prefix for print queue backups created before restoring a selected backup. Must be a valid single filesystem name.",
+            "configuration_backup_prefix": "Filename prefix for printer configuration backups. Must be a valid single filesystem name.",
+            "timestamp_format": "Date and time format appended to backup filenames. Permitted characters are y, M, d, H, h, m, s, f, F, underscores and hyphens. Use a valid date and time format with sufficient precision to avoid filename collisions."
         }
     },
     "EXAMPLE": {
         "general": {
             "backup_location": "%USERPROFILE%\\Desktop",
             "backup_folder": "PrinterBackups",
-            "menu_width": 60
+            "menu_width": 60,
+            "service_timeout": 30,
+            "backup_prefix": "PrinterSpoolBackup",
+            "restore_prefix": "PreRestoreBackup",
+            "configuration_backup_prefix": "PrinterConfigurationBackup",
+            "timestamp_format": "yyyy-MM-dd_HH-mm-ss-fff"
         }
     }
 }

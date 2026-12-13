@@ -1,16 +1,19 @@
+
 # WinPowershellTools
 
 Menu-driven PowerShell toolkit for Windows administration, maintenance and automation.
 
-The toolkit uses a configuration-driven architecture with reusable execution steps, grouped pipelines and shared utility modules.
+The toolkit uses a configuration-driven architecture with reusable execution steps, grouped pipelines, explicit result passing and shared utility modules.
 
 ## Requirements
 
 - Windows 11.
 - Windows PowerShell 5.1.
-- Administrator privileges.
-- Microsoft Defender and PrintManagement components for their respective tools.
+- Administrator privileges for administrative tools.
+- Microsoft Defender for Windows Security management.
+- PrintManagement components for printer management.
 - PrintBRM for printer configuration backup and restoration.
+- WinGet for application search, download and installation.
 
 Run the toolkit from a trusted local repository.
 
@@ -38,10 +41,13 @@ The loader requests administrator privileges through Windows UAC when required.
 - View installed printers.
 - View installed printer drivers.
 - View pending print jobs.
+- Select individual printers or all printers.
 - Enable and disable the Print Spooler.
 - Start, stop and restart the Print Spooler.
+- Back up print queues.
 - Back up and clear print queues.
 - Restore print queues.
+- Reset selected printer queues.
 - Remove installed printers.
 - Remove unused printer drivers.
 - Reset the printing system.
@@ -53,21 +59,29 @@ The standard printing system reset retains installed printers and drivers.
 
 The full printer reset removes installed printer queues and attempts to remove unused printer drivers.
 
+Spool file clearing requires a verified backup of the selected files before deletion.
+
+Queue backup, clearing and restoration attempt to recover the original running service state when an operation fails.
+
+Resetting individual printer queues cancels pending jobs without backing them up.
+
 ### Windows Security
 
 - View Microsoft Defender status.
 - View SmartScreen status.
+- View combined security information.
 - Enable Windows SmartScreen.
 - Enable Edge SmartScreen.
-- Enable all configured SmartScreen protections.
-- Disable Windows SmartScreen.
-- Disable Edge SmartScreen.
-- Disable all configured SmartScreen protections.
+- Enable configured SmartScreen protections.
 - Manage protection through Windows Security settings.
 - Back up security configuration.
 - Open the backup folder.
 
-Automated antivirus disabling is not included.
+Automated antivirus and SmartScreen disabling are not included.
+
+Security configuration backups contain selected Defender preferences and SmartScreen registry settings.
+
+Registry policy values do not necessarily represent effective protection.
 
 ### Windows Updates
 
@@ -88,6 +102,63 @@ Automated antivirus disabling is not included.
 
 Windows may restart the update service when required.
 
+Install Windows security updates regularly.
+
+### Application Downloads and Installation
+
+- Generate software lists from WinGet.
+- Generate software lists from HTML.
+- View WinGet version.
+- View installed applications.
+- View configured applications.
+- Select software lists.
+- Select individual applications or all configured applications.
+- Search for applications.
+- Download application installers.
+- Install applications.
+- Display operation results.
+- Open the download folder.
+
+Software lists contain one exact WinGet package ID per line.
+
+Blank lines, duplicate entries and lines beginning with `#` are ignored.
+
+Application installation can be disabled through configuration without disabling search or download operations.
+
+Silent installation is configurable and depends on installer support.
+
+### File Management
+
+Provides a separate menu-driven utility for filesystem operations defined by FileManagementConstants.psd1.
+
+### Function Analysis
+
+- Discover functions defined in PowerShell modules.
+- Select individual modules or all configured modules.
+- Analyse internal and external function references.
+- Identify functions with no detected references.
+- Display function source locations.
+- Display function parameters.
+- Display available comment-based documentation.
+
+Function analysis uses the PowerShell abstract syntax tree (AST).
+
+Source directories, individual source files and source extensions are configurable.
+
+Static analysis does not establish actual runtime usage.
+
+### Pipeline Tests
+
+- Select individual tool definitions or all configured definitions.
+- Load tool constants.
+- Validate application configuration.
+- Load required utility modules.
+- Validate pipeline structures.
+- Display individual validation results.
+- Display passed and failed totals.
+
+Pipeline tests perform structural validation without executing administrative application pipelines.
+
 ## Menu Navigation
 
 Each tool provides the following standard options:
@@ -97,37 +168,59 @@ Each tool provides the following standard options:
 
 Option `0` in the main menu exits the toolkit.
 
+Tools supporting target selection may provide individual selections and an All option.
+
 ## Repository Structure
+
+Main toolkit structure:
 
 ```text
 WinPowershellTools/
 ├── Start-Tools.bat
 ├── ToolLoader.ps1
 ├── README.md
+├── applications/
+│   ├── GenerateSoftwareListWinGet/
+│   └── GenerateSoftwareListHTML/
 ├── config/
+│   ├── DownloadsConfig.json
+│   ├── FileManagementConfig.json
+│   ├── FunctionsConfig.json
 │   ├── PrintersConfig.json
 │   ├── SecurityConfig.json
+│   ├── TestsConfig.json
 │   └── WindowsUpdatesConfig.json
 ├── constants/
+│   ├── DownloadsConstants.psd1
+│   ├── FileManagementConstants.psd1
+│   ├── FunctionConstants.psd1
 │   ├── PrintersConstants.psd1
 │   ├── SecurityConstants.psd1
+│   ├── TestsConstants.psd1
 │   └── WindowsUpdatesConstants.psd1
 ├── doc/
+│   ├── DownloadsDoc.json
+│   ├── FileManagementDoc.json
+│   ├── FunctionDoc.json
 │   ├── PrintersDoc.json
 │   ├── SecurityDoc.json
+│   ├── TestsDoc.json
 │   └── WindowsUpdatesDoc.json
 └── modules/
-    ├── SystemUtils.psm1
     ├── DisplayUtils.psm1
+    ├── DownloadsUtils.psm1
     ├── FileUtils.psm1
+    ├── FunctionUtils.psm1
     ├── JsonUtils.psm1
-    ├── ZipUtils.psm1
-    ├── ServiceUtils.psm1
-    ├── RegistryUtils.psm1
-    ├── StateMachineUtils.psm1
     ├── PrintersUtils.psm1
+    ├── RegistryUtils.psm1
     ├── SecurityUtils.psm1
-    └── WindowsUpdatesUtils.psm1
+    ├── ServiceUtils.psm1
+    ├── StateMachineUtils.psm1
+    ├── SystemUtils.psm1
+    ├── TestUtils.psm1
+    ├── WindowsUpdatesUtils.psm1
+    └── ZipUtils.psm1
 ```
 
 ## Architecture
@@ -141,17 +234,18 @@ WinPowershellTools/
 - Shared module loading.
 - Main menu generation.
 - Configuration validation.
-- Tool selection and execution.
+- Tool selection.
+- Target selection coordination.
+- Pipeline execution coordination.
+- Error handling.
 
-The loader contains no tool-specific execution logic or
-hardcoded backup locations.
+The loader does not define individual application pipelines.
+
+Application workflow is defined in the corresponding constants file.
 
 ### Tool Constants
 
-Each tool has a corresponding PowerShell data file in
-the `constants` directory.
-
-All constants files use the following structure:
+Each tool has a corresponding PowerShell data file in the `constants` directory.
 
 | Section | Purpose |
 |---|---|
@@ -160,19 +254,23 @@ All constants files use the following structure:
 | CONFIG_PATH | Editable configuration file |
 | CONFIG_DOC | Configuration documentation |
 | REQUIRES_ADMIN | Administrator requirement |
-| MODULE | Specialist utility module |
+| MODULE | Required utility modules |
 | VALIDATION_CONFIG | Configuration validation rules |
-| CONFIG | Fixed configuration constants |
+| DERIVED_PATHS | Optional derived directory definitions |
+| CONFIG | Fixed configuration and initial result values |
 | DEPENDENCIES | Required commands |
-| STATUS_FN_CONFIG | Menu status function |
-| ACTIONS | Menu actions and confirmations |
+| STATUS_FN_CONFIG | Optional menu status function |
+| ACTIONS | Menu actions, confirmations and target selection |
 | PIPELINE_STEPS | Reusable execution steps |
 | PIPELINE_STATES | Grouped execution steps |
 
+`MODULE` may identify a single utility module, multiple utility modules or no additional module.
+
+Constants files define application configuration, workflow and execution ordering.
+
 ### Configuration
 
-JSON files in the `config` directory contain user-editable
-application settings.
+JSON files in the `config` directory contain user-editable application settings.
 
 Configuration files contain no executable code.
 
@@ -202,64 +300,108 @@ Windows Updates also provides:
 |---|---|
 | service_timeout | Service operation timeout in seconds, integer 1 to 300 |
 
-Configuration values are validated and combined with the
-fixed configuration constants before tool execution.
+Application Downloads provides:
+
+| Field | Description |
+|---|---|
+| download_location | Parent directory for downloads |
+| download_folder | Download folder name |
+| software_list_location | Directory containing software lists |
+| install | Enables application installation |
+| silent_install | Enables silent installation where supported |
+
+Function Analysis provides:
+
+| Field | Description |
+|---|---|
+| modules | Available PowerShell modules |
+| module_folder | Directory containing modules |
+| check_folders | Additional directories to scan |
+| check_files | Additional individual files to scan |
+| source_extensions | Source extensions included in directory scans |
+
+Pipeline Tests provides:
+
+| Field | Description |
+|---|---|
+| constants_modules | Tool definitions available for validation |
+
+Configuration values are validated and combined with fixed configuration constants before tool execution.
 
 Supported validation types:
 
 - DirectoryPath
+- FilePath
 - FolderName
 - Integer
+- Boolean
+- StringArray
 
-Directory paths support Windows environment variables,
-local drives and accessible network shares.
+Directory paths support Windows environment variables, local drives and accessible network shares.
 
-Relative directory paths and unresolved environment
-variables are rejected.
+Relative paths are used only where the corresponding configuration field permits them.
 
 ### Configuration Documentation
 
-Each tool has a corresponding JSON documentation file in
-the `doc` directory.
+Each tool has a corresponding JSON documentation file in the `doc` directory.
 
-Documentation follows the TestingTools conventions:
+Documentation uses a consistent nested structure:
 
-- FIXED_FIELDS
-- EDITABLE_FIELDS
-- EXAMPLE
-- DESCRIPTION
+```json
+{
+    "DESCRIPTION": {
+        "general": {
+            "menu_width": "Width of the utility menu. Must be an integer between 40 and 160."
+        }
+    },
+    "EXAMPLE": {
+        "general": {
+            "menu_width": 60
+        }
+    }
+}
+```
 
-Configuration documentation is available through the
-standard `H` menu option.
+- DESCRIPTION documents the available configuration fields.
+- EXAMPLE provides valid example configuration values.
+
+Configuration documentation is available through the standard `H` menu option.
 
 ### Pipeline Steps
 
 Each reusable execution step is defined in PIPELINE_STEPS.
 
+Example:
+
 ```powershell
 'PIPELINE_STEPS' = @{
-    'STOP_SERVICE' = @{
-        'Command' = 'Stop-Service'
-        'Args' = @{
-            'Name' = '@config.ServiceName'
-        }
-        'Output' = 'Host'
+    'GET_PRINTERS' = @{
+        'Command' = 'Get-Printer'
+        'Args' = @{}
+        'Output' = 'Store'
+        'Result' = 'InstalledPrinters'
     }
-    'START_SERVICE' = @{
-        'Command' = 'Start-Service'
+    'SHOW_PRINTERS' = @{
+        'Command' = 'Write-Output'
         'Args' = @{
-            'Name' = '@config.ServiceName'
+            'InputObject' = '@config.InstalledPrinters'
         }
-        'Output' = 'Host'
+        'Output' = 'Table'
     }
 }
 ```
 
 A step contains:
 
-- Command: PowerShell command or utility function.
-- Args: Named command arguments.
-- Output: Output presentation mode.
+| Field | Purpose |
+|---|---|
+| Command | PowerShell command or utility function |
+| Args | Named command arguments |
+| Output | Output handling mode |
+| Result | Configuration key receiving stored results |
+| StopOnEmpty | Optional early termination when stored output is empty |
+
+`Result` is required when the output mode is Store.
 
 Supported output modes:
 
@@ -267,6 +409,7 @@ Supported output modes:
 - List
 - Table
 - Discard
+- Store
 
 Configuration references use:
 
@@ -276,46 +419,91 @@ Configuration references use:
 ```
 
 The first passes the complete configuration dictionary.
-The second passes an individual configuration value.
+
+The second passes an individual configuration value or previously stored result.
 
 ### Pipeline States
 
-Pipeline states group reusable execution steps into
-individual or combined operations.
+Pipeline states group reusable execution steps into individual or combined operations.
+
+Example:
 
 ```powershell
 'PIPELINE_STATES' = @{
-    'STOP' = @(
-        'STOP_SERVICE'
-    )
-    'START' = @(
-        'START_SERVICE'
-    )
-    'RESTART' = @(
-        'STOP_SERVICE'
-        'START_SERVICE'
+    'VIEW_PRINTERS' = @(
+        'GET_PRINTERS'
+        'SHOW_PRINTERS'
     )
 }
 ```
 
 Steps execute in their declared order.
 
-Combined operations reuse existing steps rather than
-duplicating execution logic in specialist functions.
+Functions return values that are stored and passed explicitly to subsequent steps.
+
+Combined operations reuse existing pipeline steps wherever practical.
+
+### Target Selection
+
+Menu actions may define a TargetSelection configuration.
+
+Example:
+
+```powershell
+'TargetSelection' = @{
+    'Title' = 'SELECT PRINTER'
+    'Command' = 'Get-Printer'
+    'Args' = @{}
+    'ConfigKey' = 'SelectedPrinters'
+    'DisplayProperty' = 'Name'
+    'AllLabel' = 'ALL printers'
+}
+```
+
+Target selection supports:
+
+- Explicit target discovery commands.
+- Named discovery arguments.
+- Configurable display properties.
+- Individual target selection.
+- Optional All selection.
+- Optional discovery pipelines.
+- Storage of selected targets in configuration.
+
+The loader coordinates target selection using shared display functions.
 
 ### Utility Modules
 
-Shared modules provide reusable Windows, filesystem,
-registry, service, JSON and archive operations.
+Shared modules provide reusable operations for:
 
-Specialist modules provide individual tool-specific
-operations.
+- Windows system information.
+- Console menus and presentation.
+- Filesystem operations and validation.
+- JSON configuration and backups.
+- ZIP archive creation and extraction.
+- Windows service management.
+- Registry management.
+- Pipeline validation and execution.
 
-Utility functions receive configuration through explicit
-parameters rather than accessing script-level configuration
-constants.
+Specialist modules provide individual tool-specific operations.
+
+Utility functions receive configuration through explicit parameters rather than importing application constants.
 
 Native PowerShell commands are preferred wherever practical.
+
+Functions may retain internal validation, error handling and transaction protection when necessary to preserve operation safety.
+
+Application workflow should remain explicit in the pipeline.
+
+### Error Handling
+
+Administrative operations use terminating errors wherever practical.
+
+Failed pipeline steps stop subsequent execution.
+
+Errors do not automatically reverse earlier successful operations.
+
+Operations requiring a protected filesystem or service transaction may use internal try/finally blocks to attempt cleanup and service recovery.
 
 ## Adding a New Tool
 
@@ -328,17 +516,32 @@ doc/NewToolDoc.json
 modules/NewToolUtils.psm1
 ```
 
-Define the tool information, configuration validation,
-dependencies, status function, menu actions, reusable
-execution steps and pipeline states.
+Define:
 
-Implement any required specialist functions in the
-corresponding utility module.
+- Tool information.
+- Required utility modules.
+- Configuration validation.
+- Dependencies.
+- Optional status function.
+- Menu actions.
+- Target selection where required.
+- Reusable execution steps.
+- Pipeline states.
+- Initial result values.
+
+Implement any required specialist functions in the corresponding utility module.
+
+Reuse existing shared functions before creating additional implementations.
 
 Follow the structure of an existing tool.
 
 The loader discovers new tool definitions automatically.
-No changes to ToolLoader.ps1 are required.
+
+No application-specific changes to ToolLoader.ps1 should be required.
+
+To include the new tool in Pipeline Tests, add its constants filename to TestsConfig.json.
+
+To include its specialist module in Function Analysis, add its module filename to FunctionsConfig.json.
 
 ## Coding Conventions
 
@@ -348,17 +551,23 @@ No changes to ToolLoader.ps1 are required.
 - Uppercase script-level configuration constants.
 - Uppercase pipeline step and state names.
 - PowerShell Verb-Noun function names.
+- Lowercase local variable names.
+- Consistent named parameters.
 - Single quotes for static strings.
 - Double quotes for interpolated strings.
 - Explicit configuration parameter passing.
+- Explicit return values where required.
 - No blank lines inside functions.
 - Reusable execution steps.
 - Grouped pipelines for combined operations.
 - Native PowerShell commands wherever practical.
 - Explicit module exports.
+- Shared functions in shared utility modules.
+- Specialist functions in specialist utility modules.
 - Terminating errors for administrative operations.
-- No credentials or private machine-specific information
-  in public repository configuration.
+- No unnecessary wrappers or duplicated implementations.
+- No hidden application workflow where explicit pipeline steps are appropriate.
+- No credentials or private machine-specific information in public repository configuration.
 
 Standard section comments:
 
@@ -378,8 +587,7 @@ Standard subsection comments:
 
 ## Backups
 
-Backup locations are configured independently for each
-tool through its JSON configuration file.
+Backup locations are configured independently for each tool through its JSON configuration file.
 
 The backup path is constructed by combining:
 
@@ -387,7 +595,7 @@ The backup path is constructed by combining:
 backup_location + backup_folder
 ```
 
-Default configuration:
+Example configuration values:
 
 | Tool | Backup location | Backup folder |
 |---|---|---|
@@ -395,11 +603,9 @@ Default configuration:
 | Security | %USERPROFILE%\Desktop | SecurityBackups |
 | Windows Updates | %USERPROFILE%\Desktop | WindowsUpdateBackups |
 
-The Desktop is the default configuration value, not a
-hardcoded application requirement.
+The Desktop is a configurable location, not a hardcoded application requirement.
 
-The configured location may be changed to another local
-directory, drive or accessible network share.
+The configured location may be changed to another local directory, drive or accessible network share.
 
 Example using an alternative drive:
 
@@ -437,38 +643,65 @@ Resulting backup directory:
 \\Server\Share\Backups\PrinterBackups
 ```
 
-Backup directories are created automatically when a tool
-is opened, provided the location is accessible and the
-required filesystem permissions are available.
+Backup directories are created automatically when a tool is opened, provided the location is accessible and the required filesystem permissions are available.
 
-Environment variables are expanded within the account
-running the toolkit.
+Environment variables are expanded within the account running the toolkit.
 
-Redirected Desktop folders, including OneDrive-managed
-Desktop folders, may require an explicitly configured
-directory path.
+Redirected Desktop folders, including OneDrive-managed Desktop folders, may require an explicitly configured directory path.
 
-Existing backups are retained. Changing the configured
-location does not move existing backup files.
+Existing backups are retained.
+
+Changing the configured location does not move existing backup files.
+
+### Printer Backups
 
 Printer backups include:
 
 - ZIP archives containing print queue files.
+- Pre-restore print queue backups.
 - PrintBRM printer configuration exports.
 
-Security backups contain selected Defender preferences
-and SmartScreen registry settings.
+Spool file deletion uses the selected file list supplied to the verified backup operation.
 
-Windows Update backups contain registry and service
-configuration snapshots.
+Printer configuration backups are created before supported printer removal and restoration operations.
+
+### Security Backups
+
+Security backups contain:
+
+- Selected Microsoft Defender preferences.
+- SmartScreen registry settings.
+- Computer identification.
+- Backup creation information.
+
+Security configuration backups are provided for inspection and record keeping.
+
+Automatic security configuration restoration is not implemented.
+
+### Windows Update Backups
+
+Windows Update backups contain:
+
+- Registry configuration snapshots.
+- Service configuration snapshots.
+- Computer identification.
+- Backup creation information.
+
+Selected backups are validated before restoration.
+
+A backup of the current configuration is created before supported restoration operations.
+
+### Backup Security
 
 Only restore trusted backups.
 
-Backup files may contain computer-specific information,
-printer details or print job contents. Do not commit
-generated backups to the public repository.
+Backup files may contain computer-specific information, printer details or print job contents.
+
+Do not commit generated backups to the public repository.
 
 ## Validation and Testing
+
+### Loader Validation
 
 Validate tool definitions and configuration:
 
@@ -476,28 +709,70 @@ Validate tool definitions and configuration:
 .\ToolLoader.ps1 -ValidateOnly
 ```
 
-Definition validation checks:
+Definition validation checks include:
 
 - Tool discovery.
+- Required constants.
 - Configuration loading.
 - Configuration validation.
-- Backup path validation.
+- Derived path validation.
 - Required command availability.
+- Required module loading.
+- Menu action references.
+- Target selection references.
 - Pipeline step references.
 - Pipeline state references.
 - Configuration argument references.
+- Recognised command parameter names.
+- Required command parameters.
+- Compatible parameter sets.
 - Supported output modes.
+- Stored result destinations.
 - Configuration documentation readability.
 
-Validation does not execute administrative pipelines or
-create backup directories.
+Validation does not execute administrative pipelines or create backup directories.
 
-Validation does not guarantee that every command
-argument is valid or that administrative operations
-will complete successfully.
+Command argument validation does not guarantee valid runtime argument values, dynamic parameters or successful administrative operations.
 
-Test administrative operations on a disposable Windows
-virtual machine before using them on production computers.
+### Pipeline Tests
+
+The Pipeline Tests utility allows individual or combined structural validation of configured tool definitions.
+
+Results are displayed separately from the validation operation.
+
+Failed structural validation produces a failure result.
+
+### Function Analysis
+
+The Function Analysis utility provides static source inspection.
+
+It distinguishes internal and external references and displays functions with no detected usage.
+
+Quoted references may produce false positives.
+
+Dynamic command invocation may not be detected.
+
+An UNUSED result is not sufficient evidence that a function can safely be removed.
+
+### Runtime Testing
+
+Structural validation is not a substitute for Windows runtime testing.
+
+Test administrative operations on a disposable Windows virtual machine before using them on production computers.
+
+Runtime testing should include:
+
+- Tool loading and menu navigation.
+- Configuration help.
+- Target selection and cancellation.
+- Pipeline result passing.
+- Backup creation and verification.
+- Service control and recovery.
+- Registry configuration changes.
+- Backup restoration.
+- Error handling.
+- Application search, download and installation.
+- Function analysis and documentation extraction.
 
 ## Limitations
 
@@ -505,39 +780,35 @@ virtual machine before using them on production computers.
 - Automatic operation-wide rollback is not implemented.
 - Concurrent toolkit instances are not prevented.
 - Failed pipelines may leave earlier changes applied.
+- Service recovery is attempted but cannot be guaranteed.
 - Printer configuration backup requires PrintBRM.
-- Printer configuration restoration may not recover
-  every printer or driver.
+- Printer configuration restoration may not recover every printer or driver.
 - Windows may reject restored print queue files.
+- Failed print queue restoration may require manual recovery from a backup.
 - Protected or in-use printer drivers may remain installed.
-- Security configuration backups do not currently have
-  a restore operation.
-- SmartScreen registry policies do not necessarily
-  represent effective protection.
-- Tamper Protection and managed policies may prevent
-  security configuration changes.
+- Security configuration backups do not currently have a restore operation.
+- SmartScreen registry policies do not necessarily represent effective protection.
+- Tamper Protection and managed policies may prevent security configuration changes.
 - Windows Update policies may be reapplied by Group Policy.
-- Disabling automatic updates does not permanently disable
-  the Windows Update service.
-- Restoring Windows Update backups may reinstate previous
-  update restrictions.
-- Backup locations must be accessible to the elevated
-  Windows user.
-- Mapped network drives may not be available within an
-  elevated PowerShell session.
-- Filesystem reparse points are rejected by path validation.
-- Administrator elevation remains subject to the machine's
-  PowerShell execution policy.
+- Disabling automatic updates does not permanently disable the Windows Update service.
+- Restoring Windows Update backups may reinstate previous update restrictions.
+- Backup locations must be accessible to the elevated Windows user.
+- Mapped network drives may not be available within an elevated PowerShell session.
+- Filesystem reparse points are rejected by applicable path validation.
+- Administrator elevation remains subject to the machine's PowerShell execution policy.
+- WinGet operations depend on source availability and installer support.
+- Static function analysis cannot detect every runtime invocation.
+- Comment-based function documentation depends on available source documentation.
+- Structural validation does not guarantee successful runtime execution.
 
 Install Windows security updates regularly.
 
 ## Repository Security
 
-The toolkit executes administrative commands from trusted
-local tool definitions.
+The toolkit executes administrative commands from trusted local tool definitions.
 
 Do not execute untrusted modules or definitions.
 
-Do not include credentials, API keys, private network
-information, generated backups or private machine-specific
-configuration in the public repository.
+Do not include credentials, API keys, private network information, generated backups or private machine-specific configuration in the public repository.
+
+Review configuration and confirmation messages before executing administrative operations.

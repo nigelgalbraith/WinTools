@@ -72,6 +72,7 @@ function Remove-WindowsUpdateOverrides {
     param(
         [hashtable]$RegistryProperties
     )
+    $ErrorActionPreference = 'Stop'
     Write-Warning 'Group Policy may reapply managed settings.'
     foreach ($path in $RegistryProperties.Keys) {
         Remove-RegistryProperties `
@@ -113,6 +114,7 @@ function Read-WindowsUpdateBackup {
         [Parameter(Mandatory = $true)]
         [System.IO.FileInfo[]]$Backups
     )
+    $ErrorActionPreference = 'Stop'
     if ($Backups.Count -ne 1) {
         throw 'Exactly one Windows Update backup must be selected.'
     }
@@ -132,6 +134,7 @@ function Assert-WindowsUpdateConfiguration {
         [string]$ComputerName,
         [hashtable]$RegistryProperties
     )
+    $ErrorActionPreference = 'Stop'
     if (-not (Test-ServiceConfiguration `
         -Configuration $Configuration.Service `
         -Name $ServiceName `
@@ -147,34 +150,18 @@ function Assert-WindowsUpdateConfiguration {
 
 
 # ==================================================
-# CONFIGURATION RESTORATION FUNCTIONS
+# CONFIGURATION RESTORATION VALIDATION
 # ==================================================
 
-function Restore-WindowsUpdateConfiguration {
+function Assert-WindowsUpdateRestoration {
     param(
-        [hashtable]$Config,
         [Parameter(Mandatory = $true)]
         [object]$Configuration
     )
-    Assert-WindowsUpdateConfiguration `
-        -Configuration $Configuration `
-        -ServiceName $Config.ServiceName `
-        -ComputerName $Config.ComputerName `
-        -RegistryProperties $Config.RegistryProperties
-    Restore-RegistrySnapshot `
-        -Snapshot $Configuration.Registry `
-        -RegistryProperties $Config.RegistryProperties
-    Restore-ServiceConfiguration `
-        -Configuration $Configuration.Service `
-        -Name $Config.ServiceName `
-        -RegistryPath $Config.ServiceRegistry `
-        -ComputerName $Config.ComputerName `
-        -ServiceControlPath $Config.ServiceControl `
-        -Timeout $Config.ServiceTimeout
+    $ErrorActionPreference = 'Stop'
     if (-not (Test-RegistrySnapshot -Snapshot $Configuration.Registry)) {
         throw 'Registry restoration verification failed.'
     }
-    Write-Host 'Windows Update configuration restored.' -ForegroundColor Green
 }
 
 
@@ -188,5 +175,5 @@ Export-ModuleMember -Function @(
     'Get-WindowsUpdateConfiguration'
     'Read-WindowsUpdateBackup'
     'Assert-WindowsUpdateConfiguration'
-    'Restore-WindowsUpdateConfiguration'
+    'Assert-WindowsUpdateRestoration'
 )

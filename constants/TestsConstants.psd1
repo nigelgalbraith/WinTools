@@ -6,7 +6,7 @@
     # ==================================================
 
     'TOOL_TYPE' = 'PIPELINE TESTS'
-    'DESCRIPTION' = 'Validate tool definitions and pipeline structures.'
+    'DESCRIPTION' = 'Validate tool definitions and individual pipeline structures.'
     'CONFIG_PATH' = 'config/TestsConfig.json'
     'CONFIG_DOC' = 'doc/TestsDoc.json'
     'REQUIRES_ADMIN' = $false
@@ -67,12 +67,11 @@
             'ExecuteState' = 'RUN_TESTS'
             'TargetSelection' = @{
                 'Title' = 'SELECT TOOL TO TEST'
-                'Command' = 'Get-TestTargets'
+                'Command' = 'Write-Output'
                 'Args' = @{
-                    'ConstantsModules' = '@config.ConstantsModules'
+                    'InputObject' = '@config.ConstantsModules'
                 }
                 'ConfigKey' = 'SelectedTools'
-                'DisplayProperty' = 'Name'
                 'AllLabel' = 'All'
             }
         }

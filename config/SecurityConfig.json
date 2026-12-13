@@ -1,7 +1,10 @@
+
 {
     "general": {
         "backup_location": "%USERPROFILE%\\Desktop",
         "backup_folder": "SecurityBackups",
-        "menu_width": 60
+        "menu_width": 60,
+        "backup_prefix": "WindowsSecurityState",
+        "timestamp_format": "yyyy-MM-dd_HH-mm-ss-fff"
     }
 }

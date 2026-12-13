@@ -2,40 +2,36 @@
 #requires -Version 5.1
 
 # ==================================================
-# TEST TARGETS
-# ==================================================
-
-function Get-TestTargets {
-    param(
-        [string[]]$ConstantsModules
-    )
-    foreach ($module in $ConstantsModules) {
-        [PSCustomObject]@{
-            Name = $module
-        }
-    }
-}
-
-
-# ==================================================
 # PIPELINE VALIDATION
 # ==================================================
 
 function Test-PipelineStructures {
     param(
-        [object[]]$Tools,
+        [string[]]$Tools,
         [string]$Root,
         [string[]]$RequiredConstants,
         [string]$ComputerName
     )
     $ErrorActionPreference = 'Stop'
     foreach ($tool in $Tools) {
+        $definition = $null
+        $config = $null
+        $states = @()
+        $ready = $false
+        $detail = ''
         try {
-            Assert-SafeFileName -Name $tool.Name
-            $path = Join-Path (Join-Path $Root 'constants') $tool.Name
+            Assert-SafeFileName -Name $tool
+            $path = Join-Path (Join-Path $Root 'constants') $tool
             $definition = Import-ToolDefinition `
                 -Path $path `
                 -RequiredConstants $RequiredConstants
+            if ($definition.PIPELINE_STATES -isnot [hashtable]) {
+                throw 'PIPELINE_STATES must be a hashtable.'
+            }
+            $states = @($definition.PIPELINE_STATES.Keys | Sort-Object)
+            if ($states.Count -eq 0) {
+                throw 'No pipeline states defined.'
+            }
             $config = Read-ToolConfig `
                 -Root $Root `
                 -Definition $definition `
@@ -44,20 +40,85 @@ function Test-PipelineStructures {
             Import-ToolModules `
                 -Root $Root `
                 -Modules $definition.MODULE
+            $ready = $true
+        }
+        catch {
+            $detail = $_.Exception.Message
+        }
+        if (-not $ready) {
+            [PSCustomObject]@{
+                Tool     = $tool
+                Pipeline = 'DEFINITION'
+                Status   = 'FAIL'
+                Detail   = $detail
+            }
+            foreach ($state in $states) {
+                [PSCustomObject]@{
+                    Tool     = $tool
+                    Pipeline = $state
+                    Status   = 'SKIPPED'
+                    Detail   = 'Tool preparation failed.'
+                }
+            }
+            continue
+        }
+        try {
             Test-ToolDefinition `
                 -Definition $definition `
-                -Config $config
+                -Config $config `
+                -SkipPipelines
             [PSCustomObject]@{
-                Tool   = $tool.Name
-                Status = 'PASS'
-                Detail = 'Definition and configuration validated.'
+                Tool     = $tool
+                Pipeline = 'DEFINITION'
+                Status   = 'PASS'
+                Detail   = 'Definition and configuration validated.'
             }
         }
         catch {
             [PSCustomObject]@{
-                Tool   = $tool.Name
-                Status = 'FAIL'
-                Detail = $_.Exception.Message
+                Tool     = $tool
+                Pipeline = 'DEFINITION'
+                Status   = 'FAIL'
+                Detail   = $_.Exception.Message
+            }
+        }
+        if ($definition.PIPELINE_STEPS -is [hashtable]) {
+            foreach ($key in ($definition.PIPELINE_STEPS.Keys | Sort-Object)) {
+                try {
+                    Test-PipelineStep `
+                        -Step $definition.PIPELINE_STEPS[$key] `
+                        -Config $config
+                }
+                catch {
+                    [PSCustomObject]@{
+                        Tool     = $tool
+                        Pipeline = "STEP: $key"
+                        Status   = 'FAIL'
+                        Detail   = $_.Exception.Message
+                    }
+                }
+            }
+        }
+        foreach ($state in $states) {
+            try {
+                Test-PipelineState `
+                    -Definition $definition `
+                    -Config $config `
+                    -State $state
+                [PSCustomObject]@{
+                    Tool     = $tool
+                    Pipeline = $state
+                    Status   = 'PASS'
+                    Detail   = 'Pipeline structure validated.'
+                }
+            }
+            catch {
+                [PSCustomObject]@{
+                    Tool     = $tool
+                    Pipeline = $state
+                    Status   = 'FAIL'
+                    Detail   = $_.Exception.Message
+                }
             }
         }
     }
@@ -72,12 +133,72 @@ function Show-TestResults {
     param(
         [object[]]$Results
     )
-    $passed = @($Results | Where-Object { $_.Status -eq 'PASS' }).Count
-    $failed = @($Results | Where-Object { $_.Status -eq 'FAIL' }).Count
-    Write-Host "`nPIPELINE VALIDATION SUMMARY" -ForegroundColor Cyan
-    $Results | Format-Table -AutoSize -Wrap | Out-Host
-    Write-Host "Passed: $passed" -ForegroundColor Green
-    Write-Host "Failed: $failed" -ForegroundColor Red
+    $definitions = @(
+        $Results | Where-Object {
+            $_.Pipeline -eq 'DEFINITION'
+        }
+    )
+    $stepFailures = @(
+        $Results | Where-Object {
+            $_.Pipeline -like 'STEP: *' -and $_.Status -eq 'FAIL'
+        }
+    )
+    $pipelines = @(
+        $Results | Where-Object {
+            $_.Pipeline -ne 'DEFINITION' -and $_.Pipeline -notlike 'STEP: *'
+        }
+    )
+    $passed = @(
+        $pipelines | Where-Object { $_.Status -eq 'PASS' }
+    ).Count
+    $failed = @(
+        $pipelines | Where-Object { $_.Status -eq 'FAIL' }
+    ).Count
+    $skipped = @(
+        $pipelines | Where-Object { $_.Status -eq 'SKIPPED' }
+    ).Count
+    $definitionsPassed = @(
+        $definitions | Where-Object { $_.Status -eq 'PASS' }
+    ).Count
+    $definitionsFailed = @(
+        $definitions | Where-Object { $_.Status -eq 'FAIL' }
+    ).Count
+    foreach ($group in ($Results | Group-Object -Property Tool)) {
+        Write-Host ''
+        Write-Host $group.Name -ForegroundColor Cyan
+        Write-Host ('-' * 60) -ForegroundColor Cyan
+        foreach ($result in $group.Group) {
+            $color = switch ($result.Status) {
+                'PASS'    { 'Green' }
+                'FAIL'    { 'Red' }
+                'SKIPPED' { 'Yellow' }
+                default   { 'White' }
+            }
+            Write-Host (
+                '{0,-8} {1}' -f $result.Status, $result.Pipeline
+            ) -ForegroundColor $color
+            if ($result.Status -ne 'PASS') {
+                Write-Host "         $($result.Detail)" -ForegroundColor $color
+            }
+        }
+    }
+    Write-Host ''
+    Write-Host 'PIPELINE VALIDATION SUMMARY' -ForegroundColor Cyan
+    Write-Host ('=' * 60) -ForegroundColor Cyan
+    Write-Host "Tools selected          : $($definitions.Count)"
+    Write-Host "Tool definitions passed: $definitionsPassed" -ForegroundColor Green
+    Write-Host "Tool definitions failed: $definitionsFailed" -ForegroundColor Red
+    Write-Host "Reusable step failures : $($stepFailures.Count)" -ForegroundColor Red
+    Write-Host "Pipelines discovered   : $($pipelines.Count)"
+    Write-Host "Pipelines checked      : $($passed + $failed)"
+    Write-Host "Pipelines passed       : $passed" -ForegroundColor Green
+    Write-Host "Pipelines failed       : $failed" -ForegroundColor Red
+    Write-Host "Pipelines skipped      : $skipped" -ForegroundColor Yellow
+    Write-Host ('=' * 60) -ForegroundColor Cyan
+    Write-Host 'Structural validation only. No application pipelines executed.'
+    if ($definitionsFailed -gt 0) {
+        Write-Host 'Failed tool definitions may limit pipeline discovery.' -ForegroundColor Yellow
+    }
 }
 
 
@@ -89,8 +210,17 @@ function Assert-TestResults {
     param(
         [object[]]$Results
     )
+    if ($Results.Count -eq 0) {
+        throw 'No pipeline validation results were returned.'
+    }
     if (@($Results | Where-Object { $_.Status -eq 'FAIL' }).Count -gt 0) {
         throw 'Pipeline structural validation failed.'
+    }
+    if (@($Results | Where-Object { $_.Status -eq 'SKIPPED' }).Count -gt 0) {
+        throw 'Pipeline structural validation incomplete.'
+    }
+    if (@($Results | Where-Object { $_.Status -ne 'PASS' }).Count -gt 0) {
+        throw 'Unexpected pipeline validation status.'
     }
 }
 
@@ -100,7 +230,6 @@ function Assert-TestResults {
 # ==================================================
 
 Export-ModuleMember -Function @(
-    'Get-TestTargets'
     'Test-PipelineStructures'
     'Show-TestResults'
     'Assert-TestResults'

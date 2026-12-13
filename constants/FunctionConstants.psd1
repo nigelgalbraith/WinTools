@@ -85,12 +85,11 @@
             'ExecuteState' = 'CHECK_FUNCTION_USAGE'
             'TargetSelection' = @{
                 'Title' = 'SELECT MODULE'
-                'Command' = 'Get-FunctionTargets'
+                'Command' = 'Write-Output'
                 'Args' = @{
-                    'Modules' = '@config.Modules'
+                    'InputObject' = '@config.Modules'
                 }
                 'ConfigKey' = 'SelectedModules'
-                'DisplayProperty' = 'Name'
                 'AllLabel' = 'All'
             }
         }
@@ -101,12 +100,11 @@
             'ExecuteState' = 'VIEW_FUNCTION_DOCUMENTATION'
             'TargetSelection' = @{
                 'Title' = 'SELECT MODULE'
-                'Command' = 'Get-FunctionTargets'
+                'Command' = 'Write-Output'
                 'Args' = @{
-                    'Modules' = '@config.Modules'
+                    'InputObject' = '@config.Modules'
                 }
                 'ConfigKey' = 'SelectedModules'
-                'DisplayProperty' = 'Name'
                 'AllLabel' = 'All'
             }
         }

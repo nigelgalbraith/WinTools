@@ -4,14 +4,18 @@
         "general": {
             "backup_location": "Absolute filesystem directory path in which the backup folder is created. Supports environment variables, local drives and accessible network shares.",
             "backup_folder": "Single folder name beneath the configured backup location. Stores Microsoft Defender and SmartScreen configuration backups. Existing backups are retained.",
-            "menu_width": "Width of the utility menu. Must be an integer between 40 and 160."
+            "menu_width": "Width of the utility menu. Must be an integer between 40 and 160.",
+            "backup_prefix": "Filename prefix for Windows Security configuration backups. Must be a valid single filesystem name.",
+            "timestamp_format": "Date and time format appended to backup filenames. Permitted characters are y, M, d, H, h, m, s, f, F, underscores and hyphens. Use a valid date and time format with sufficient precision to avoid filename collisions."
         }
     },
     "EXAMPLE": {
         "general": {
             "backup_location": "%USERPROFILE%\\Desktop",
             "backup_folder": "SecurityBackups",
-            "menu_width": 60
+            "menu_width": 60,
+            "backup_prefix": "WindowsSecurityState",
+            "timestamp_format": "yyyy-MM-dd_HH-mm-ss-fff"
         }
     }
 }

@@ -1,3 +1,4 @@
+
 #requires -Version 5.1
 
 # ==================================================
@@ -14,6 +15,7 @@ function New-ZipArchive {
             'System.IO.Compression.FileSystem'
         )
     )
+    $ErrorActionPreference = 'Stop'
     Initialize-Assemblies -Assemblies $Assemblies
     $destinationPath = Get-FullFileSystemPath -Path $Destination
     Assert-SafePath -Path $destinationPath -AllowMissing $true
@@ -28,7 +30,10 @@ function New-ZipArchive {
         }
         $names[$file.Name] = $true
     }
-    $stream = [IO.File]::Open($destinationPath, [IO.FileMode]::CreateNew)
+    $stream = [IO.File]::Open(
+        $destinationPath,
+        [IO.FileMode]::CreateNew
+    )
     try {
         $archive = [IO.Compression.ZipArchive]::new(
             $stream,
@@ -69,6 +74,7 @@ function Test-ZipArchive {
             'System.IO.Compression.FileSystem'
         )
     )
+    $ErrorActionPreference = 'Stop'
     Initialize-Assemblies -Assemblies $Assemblies
     Assert-RegularFile -Path $ArchivePath
     $fullPath = Get-FullFileSystemPath -Path $ArchivePath
@@ -87,6 +93,7 @@ function Test-ZipArchive {
         }
         foreach ($file in $Files) {
             Assert-RegularFile -Path $file.FullName
+            $file.Refresh()
             $entry = $archive.GetEntry($file.Name)
             if ($null -eq $entry -or $entry.Length -ne $file.Length) {
                 return $false
@@ -123,6 +130,7 @@ function Test-ZipEntries {
         [string[]]$Extensions,
         [string]$NamePattern
     )
+    $ErrorActionPreference = 'Stop'
     $names = @{}
     foreach ($entry in $Entries) {
         if ($entry.FullName -ne $entry.Name) {
@@ -138,6 +146,29 @@ function Test-ZipEntries {
             throw "Duplicate archive filename: $($entry.Name)"
         }
         $names[$entry.Name] = $true
+    }
+    $buffer = New-Object byte[] 65536
+    foreach ($entry in $Entries) {
+        $stream = $entry.Open()
+        try {
+            $length = [long]0
+            while (($read = $stream.Read(
+                $buffer,
+                0,
+                $buffer.Length
+            )) -gt 0) {
+                $length += $read
+                if ($length -gt $entry.Length) {
+                    throw "Invalid archive entry length: $($entry.Name)"
+                }
+            }
+            if ($length -ne $entry.Length) {
+                throw "Incomplete archive entry: $($entry.Name)"
+            }
+        }
+        finally {
+            $stream.Dispose()
+        }
     }
     return $true
 }
@@ -158,11 +189,13 @@ function Expand-ZipArchive {
             'System.IO.Compression.FileSystem'
         )
     )
+    $ErrorActionPreference = 'Stop'
     Initialize-Assemblies -Assemblies $Assemblies
     Assert-RegularFile -Path $ArchivePath
     Assert-Directory -Path $Destination
     $archiveFile = Get-FullFileSystemPath -Path $ArchivePath
     $destinationPath = Get-FullFileSystemPath -Path $Destination
+    $created = New-Object 'System.Collections.Generic.List[string]'
     $archive = [IO.Compression.ZipFile]::OpenRead($archiveFile)
     try {
         [void](Test-ZipEntries `
@@ -178,12 +211,58 @@ function Expand-ZipArchive {
         }
         foreach ($entry in $archive.Entries) {
             $target = Join-Path $destinationPath $entry.Name
-            [IO.Compression.ZipFileExtensions]::ExtractToFile(
-                $entry,
+            Assert-SafePath -Path $target -AllowMissing $true
+            $source = $entry.Open()
+            try {
+                $stream = [IO.File]::Open(
+                    $target,
+                    [IO.FileMode]::CreateNew,
+                    [IO.FileAccess]::Write,
+                    [IO.FileShare]::None
+                )
+                $created.Add($target)
+                try {
+                    $source.CopyTo($stream)
+                    if ($stream.Length -ne $entry.Length) {
+                        throw "Extracted file length mismatch: $target"
+                    }
+                    $stream.Flush()
+                }
+                finally {
+                    $stream.Dispose()
+                }
+            }
+            finally {
+                $source.Dispose()
+            }
+            Assert-RegularFile -Path $target
+            [IO.File]::SetLastWriteTime(
                 $target,
-                $false
+                $entry.LastWriteTime.LocalDateTime
             )
         }
+    }
+    catch {
+        $failure = $_.Exception.Message
+        $cleanupErrors = @()
+        foreach ($target in $created) {
+            try {
+                if (Test-Path -LiteralPath $target) {
+                    Assert-RegularFile -Path $target
+                    Remove-Item `
+                        -LiteralPath $target `
+                        -Force `
+                        -ErrorAction Stop
+                }
+            }
+            catch {
+                $cleanupErrors += "$target`: $($_.Exception.Message)"
+            }
+        }
+        if ($cleanupErrors.Count -gt 0) {
+            throw "ZIP extraction failed: $failure. Cleanup failed: $($cleanupErrors -join '; ')"
+        }
+        throw "ZIP extraction failed: $failure"
     }
     finally {
         $archive.Dispose()
@@ -202,6 +281,7 @@ function New-VerifiedBackup {
         [string]$CompressionLevel = 'Optimal',
         [string]$Algorithm = 'SHA256'
     )
+    $ErrorActionPreference = 'Stop'
     $destinationPath = Get-FullFileSystemPath -Path $Destination
     Assert-SafePath -Path $destinationPath -AllowMissing $true
     $parent = Split-Path -Parent $destinationPath
@@ -227,7 +307,10 @@ function New-VerifiedBackup {
     }
     finally {
         if (Test-Path -LiteralPath $pending -PathType Leaf) {
-            Remove-Item -LiteralPath $pending -Force -ErrorAction SilentlyContinue
+            Remove-Item `
+                -LiteralPath $pending `
+                -Force `
+                -ErrorAction SilentlyContinue
         }
     }
 }

@@ -2,22 +2,6 @@
 #requires -Version 5.1
 
 # ==================================================
-# FUNCTION TARGETS
-# ==================================================
-
-function Get-FunctionTargets {
-    param(
-        [string[]]$Modules
-    )
-    foreach ($module in $Modules) {
-        [PSCustomObject]@{
-            Name = $module
-        }
-    }
-}
-
-
-# ==================================================
 # SOURCE PARSING
 # ==================================================
 
@@ -25,6 +9,7 @@ function Get-PowerShellAst {
     param(
         [string]$Path
     )
+    Assert-RegularFile -Path $Path
     $tokens = $null
     $errors = $null
     $ast = [System.Management.Automation.Language.Parser]::ParseFile(
@@ -47,13 +32,13 @@ function Get-ModuleFunctions {
     param(
         [string]$Root,
         [string]$ModuleFolder,
-        [object[]]$Modules
+        [string[]]$Modules
     )
     $folder = Join-Path $Root $ModuleFolder
     foreach ($module in $Modules) {
-        Assert-SafeFileName -Name $module.Name
+        Assert-SafeFileName -Name $module
         $path = Get-FullFileSystemPath `
-            -Path (Join-Path $folder $module.Name)
+            -Path (Join-Path $folder $module)
         $ast = Get-PowerShellAst -Path $path
         $functions = $ast.FindAll({
             param($node)
@@ -62,7 +47,7 @@ function Get-ModuleFunctions {
         foreach ($function in $functions) {
             [PSCustomObject]@{
                 Name = $function.Name
-                Module = $module.Name
+                Module = $module
                 Path = $path
                 Line = $function.Extent.StartLineNumber
                 Ast = $function
@@ -99,8 +84,10 @@ function Get-FunctionUsage {
                 Select-Object -ExpandProperty FullName
         }
         foreach ($file in $CheckFiles) {
-            $path = Join-Path $Root $file
-            (Get-Item -LiteralPath $path -ErrorAction Stop).FullName
+            $path = Get-FullFileSystemPath `
+                -Path (Join-Path $Root $file)
+            Assert-RegularFile -Path $path
+            $path
         }
     )
     $references = @(
@@ -112,12 +99,62 @@ function Get-FunctionUsage {
             }, $true)
             foreach ($command in $commands) {
                 $name = $command.GetCommandName()
-                if (-not [string]::IsNullOrWhiteSpace($name)) {
+                if ([string]::IsNullOrWhiteSpace($name)) {
+                    continue
+                }
+                if ($name -match '\\') {
+                    $name = ($name -split '\\')[-1]
+                }
+                if ($name -notin $Functions.Name) {
+                    continue
+                }
+                [PSCustomObject]@{
+                    Name = $name
+                    Path = $path
+                    Line = $command.Extent.StartLineNumber
+                    Type = 'Command'
+                }
+            }
+            $tables = $ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.HashtableAst]
+            }, $true)
+            foreach ($table in $tables) {
+                foreach ($entry in $table.KeyValuePairs) {
+                    $key = $entry.Item1
+                    if ($key -isnot [System.Management.Automation.Language.StringConstantExpressionAst]) {
+                        continue
+                    }
+                    if ($key.Value -ne 'Command') {
+                        continue
+                    }
+                    $value = $entry.Item2
+                    if ($value -isnot [System.Management.Automation.Language.PipelineAst]) {
+                        continue
+                    }
+                    if ($value.PipelineElements.Count -ne 1) {
+                        continue
+                    }
+                    $element = $value.PipelineElements[0]
+                    if ($element -isnot [System.Management.Automation.Language.CommandExpressionAst]) {
+                        continue
+                    }
+                    $expression = $element.Expression
+                    if ($expression -isnot [System.Management.Automation.Language.StringConstantExpressionAst]) {
+                        continue
+                    }
+                    $name = $expression.Value
+                    if ($name -match '\\') {
+                        $name = ($name -split '\\')[-1]
+                    }
+                    if ($name -notin $Functions.Name) {
+                        continue
+                    }
                     [PSCustomObject]@{
                         Name = $name
                         Path = $path
-                        Line = $command.Extent.StartLineNumber
-                        Type = 'Command'
+                        Line = $expression.Extent.StartLineNumber
+                        Type = 'Pipeline'
                     }
                 }
             }
@@ -130,20 +167,47 @@ function Get-FunctionUsage {
                 if ($string.Value -notin $Functions.Name) {
                     continue
                 }
-                if ($string.Parent -is [System.Management.Automation.Language.CommandAst]) {
-                    $commandName = $string.Parent.GetCommandName()
-                    if ($commandName -eq 'Export-ModuleMember') {
-                        continue
+                $parent = $string.Parent
+                $excluded = $false
+                while ($null -ne $parent) {
+                    if ($parent -is [System.Management.Automation.Language.CommandAst]) {
+                        $commandName = $parent.GetCommandName()
+                        if ($commandName -match '\\') {
+                            $commandName = ($commandName -split '\\')[-1]
+                        }
+                        if ($commandName -eq 'Export-ModuleMember') {
+                            $excluded = $true
+                            break
+                        }
+                        if ($parent.CommandElements[0] -eq $string) {
+                            $excluded = $true
+                            break
+                        }
                     }
-                    if ($commandName -eq $string.Value) {
-                        continue
+                    if ($parent -is [System.Management.Automation.Language.HashtableAst]) {
+                        foreach ($entry in $parent.KeyValuePairs) {
+                            if ($entry.Item1 -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
+                                $entry.Item1.Value -eq 'Command' -and
+                                $string.Extent.StartOffset -ge $entry.Item2.Extent.StartOffset -and
+                                $string.Extent.EndOffset -le $entry.Item2.Extent.EndOffset) {
+                                $excluded = $true
+                                break
+                            }
+                        }
+                        if ($excluded) {
+                            break
+                        }
                     }
+                    $parent = $parent.Parent
+                }
+                if ($excluded) {
+                    continue
                 }
                 [PSCustomObject]@{
                     Name = $string.Value
                     Path = $path
                     Line = $string.Extent.StartLineNumber
-                    Type = 'Reference'
+                    Type = 'Possible reference'
                 }
             }
         }
@@ -157,12 +221,18 @@ function Get-FunctionUsage {
         $internal = @(
             $matches | Where-Object {
                 $_.Path -eq $function.Path -and
-                $_.Type -eq 'Command'
+                $_.Type -ne 'Possible reference'
             }
         )
         $external = @(
             $matches | Where-Object {
-                $_.Path -ne $function.Path
+                $_.Path -ne $function.Path -and
+                $_.Type -ne 'Possible reference'
+            }
+        )
+        $possible = @(
+            $matches | Where-Object {
+                $_.Type -eq 'Possible reference'
             }
         )
         $status = if ($external.Count -gt 0) {
@@ -170,6 +240,9 @@ function Get-FunctionUsage {
         }
         elseif ($internal.Count -gt 0) {
             'INTERNAL'
+        }
+        elseif ($possible.Count -gt 0) {
+            'POSSIBLE'
         }
         else {
             'UNUSED'
@@ -181,6 +254,7 @@ function Get-FunctionUsage {
             Status = $status
             Internal = $internal
             External = $external
+            Possible = $possible
         }
     }
 }
@@ -202,7 +276,9 @@ function Show-FunctionUsage {
             $color = switch ($result.Status) {
                 'EXTERNAL' { 'Green' }
                 'INTERNAL' { 'Cyan' }
+                'POSSIBLE' { 'Magenta' }
                 'UNUSED' { 'Yellow' }
+                default { 'White' }
             }
             Write-Host (
                 '{0} [line {1}] - {2}' -f
@@ -226,16 +302,26 @@ function Show-FunctionUsage {
                     $reference.Line
                 ) -ForegroundColor White
             }
+            foreach ($reference in $result.Possible) {
+                Write-Host (
+                    '    Possible reference: {0}:{1}' -f
+                    $reference.Path,
+                    $reference.Line
+                ) -ForegroundColor Magenta
+            }
         }
     }
     $external = @($Results | Where-Object { $_.Status -eq 'EXTERNAL' }).Count
     $internal = @($Results | Where-Object { $_.Status -eq 'INTERNAL' }).Count
+    $possible = @($Results | Where-Object { $_.Status -eq 'POSSIBLE' }).Count
     $unused = @($Results | Where-Object { $_.Status -eq 'UNUSED' }).Count
     Write-Host "`nFUNCTION USAGE SUMMARY" -ForegroundColor Cyan
     Write-Host "Total functions: $($Results.Count)" -ForegroundColor White
     Write-Host "External: $external" -ForegroundColor Green
     Write-Host "Internal: $internal" -ForegroundColor Cyan
+    Write-Host "Possible: $possible" -ForegroundColor Magenta
     Write-Host "Unused: $unused" -ForegroundColor Yellow
+    Write-Host 'Possible means an unconfirmed quoted reference was detected.' -ForegroundColor Magenta
     Write-Host 'Unused means no matching usage was detected.' -ForegroundColor Yellow
     Write-Host 'Static references do not establish runtime usage.' -ForegroundColor Yellow
 }
@@ -341,7 +427,6 @@ function Show-FunctionDocumentation {
 # ==================================================
 
 Export-ModuleMember -Function @(
-    'Get-FunctionTargets'
     'Get-PowerShellAst'
     'Get-ModuleFunctions'
     'Get-FunctionUsage'

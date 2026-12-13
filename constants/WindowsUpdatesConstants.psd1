@@ -42,6 +42,15 @@
             'Maximum' = 300
             'Target' = 'ServiceTimeout'
         }
+        'backup_prefix' = @{
+            'Type' = 'FolderName'
+            'Target' = 'BackupPrefix'
+        }
+        'timestamp_format' = @{
+            'Type' = 'String'
+            'Pattern' = '^[yMdHhmsfF_-]+$'
+            'Target' = 'TimestampFormat'
+        }
     }
 
 
@@ -66,7 +75,6 @@
         'ConfirmResponse' = 'Y'
         'RestorePrompt' = 'Select a backup'
         'CancelLabel' = 'Cancel'
-        'TimestampFormat' = 'yyyy-MM-dd_HH-mm-ss-fff'
         'ServiceName' = 'wuauserv'
         'ServiceRegistry' = 'HKLM:\SYSTEM\CurrentControlSet\Services\wuauserv'
         'ServiceControl' = '%SystemRoot%\System32\sc.exe'
@@ -99,7 +107,6 @@
             'demand' = 'Manual'
             'disabled' = 'Disabled'
         }
-        'BackupPrefix' = 'WindowsUpdateState'
         'BackupExtension' = '.json'
         'BackupFilter' = '*.json'
         'RequiredBackupProperties' = @(
@@ -128,7 +135,6 @@
         'Set-Service'
         'Start-Service'
         'Stop-Service'
-        'Restart-Service'
         'Get-CimInstance'
         'Get-ExecutionPolicy'
     )
@@ -470,13 +476,6 @@
             }
             'Output' = 'Host'
         }
-        'RESTART_UPDATE_SERVICE' = @{
-            'Command' = 'Restart-Service'
-            'Args' = @{
-                'Name' = '@config.ServiceName'
-            }
-            'Output' = 'Host'
-        }
 
         # --------------------------------------------------
         # CONFIGURATION BACKUP STEPS
@@ -529,6 +528,11 @@
             }
             'Output' = 'Host'
         }
+
+        # --------------------------------------------------
+        # CONFIGURATION RESTORATION STEPS
+        # --------------------------------------------------
+
         'READ_BACKUP' = @{
             'Command' = 'Read-WindowsUpdateBackup'
             'Args' = @{
@@ -548,11 +552,38 @@
             }
             'Output' = 'Discard'
         }
-        'RESTORE_CONFIGURATION' = @{
-            'Command' = 'Restore-WindowsUpdateConfiguration'
+        'RESTORE_REGISTRY_CONFIGURATION' = @{
+            'Command' = 'Restore-RegistrySnapshot'
             'Args' = @{
-                'Config' = '@config'
+                'Snapshot' = '@config.RestoreConfiguration.Registry'
+                'RegistryProperties' = '@config.RegistryProperties'
+            }
+            'Output' = 'Host'
+        }
+        'RESTORE_SERVICE_CONFIGURATION' = @{
+            'Command' = 'Restore-ServiceConfiguration'
+            'Args' = @{
+                'Configuration' = '@config.RestoreConfiguration.Service'
+                'Name' = '@config.ServiceName'
+                'RegistryPath' = '@config.ServiceRegistry'
+                'ComputerName' = '@config.ComputerName'
+                'ServiceControlPath' = '@config.ServiceControl'
+                'Timeout' = '@config.ServiceTimeout'
+            }
+            'Output' = 'Host'
+        }
+        'VERIFY_RESTORE_CONFIGURATION' = @{
+            'Command' = 'Assert-WindowsUpdateRestoration'
+            'Args' = @{
                 'Configuration' = '@config.RestoreConfiguration'
+            }
+            'Output' = 'Discard'
+        }
+        'SHOW_RESTORE_COMPLETE' = @{
+            'Command' = 'Write-Host'
+            'Args' = @{
+                'Object' = 'Windows Update configuration restored and verified.'
+                'ForegroundColor' = 'Green'
             }
             'Output' = 'Host'
         }
@@ -737,7 +768,8 @@
             'GET_CONFIGURATION'
             'GET_BACKUP_PATH'
             'BACKUP_CONFIGURATION'
-            'RESTART_UPDATE_SERVICE'
+            'STOP_UPDATE_SERVICE'
+            'START_UPDATE_SERVICE'
             'SHOW_SERVICE'
         )
 
@@ -760,7 +792,10 @@
             'GET_CONFIGURATION'
             'GET_BACKUP_PATH'
             'BACKUP_CONFIGURATION'
-            'RESTORE_CONFIGURATION'
+            'RESTORE_REGISTRY_CONFIGURATION'
+            'RESTORE_SERVICE_CONFIGURATION'
+            'VERIFY_RESTORE_CONFIGURATION'
+            'SHOW_RESTORE_COMPLETE'
             'SHOW_STATUS'
         )
 

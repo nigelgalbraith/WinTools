@@ -150,6 +150,14 @@ function Read-ToolConfig {
                 }
                 Assert-SafeFileName -Name $value
             }
+            'String' {
+                if ($value -isnot [string] -or [string]::IsNullOrWhiteSpace($value)) {
+                    throw "general.$key must be a non-empty string."
+                }
+                if ($rule.ContainsKey('Pattern') -and $value -notmatch $rule.Pattern) {
+                    throw "Invalid configuration value: general.$key"
+                }
+            }
             'Integer' {
                 if (($value -isnot [int] -and $value -isnot [long]) -or $value -lt $rule.Minimum -or $value -gt $rule.Maximum) {
                     throw "general.$key must be an integer between $($rule.Minimum) and $($rule.Maximum)."
@@ -167,6 +175,9 @@ function Read-ToolConfig {
                 foreach ($item in $value) {
                     if ($item -isnot [string] -or [string]::IsNullOrWhiteSpace($item)) {
                         throw "general.$key must contain only non-empty strings."
+                    }
+                    if ($rule.ContainsKey('Pattern') -and $item -notmatch $rule.Pattern) {
+                        throw "Invalid array value: general.$key"
                     }
                 }
             }
@@ -258,6 +269,9 @@ function Resolve-PipelineSteps {
         [hashtable]$Definition,
         [string]$State
     )
+    if ($Definition.PIPELINE_STATES -isnot [hashtable]) {
+        throw 'PIPELINE_STATES must be a hashtable.'
+    }
     if (-not $Definition.PIPELINE_STATES.ContainsKey($State)) {
         throw "Unknown pipeline state: $State"
     }
@@ -347,12 +361,91 @@ function Test-ToolCommandArguments {
 }
 
 
+function Test-PipelineStep {
+    param(
+        [object]$Step,
+        [hashtable]$Config
+    )
+    if ($Step -isnot [hashtable]) {
+        throw 'Pipeline step must be a hashtable.'
+    }
+    if ($Step.Command -isnot [string] -or [string]::IsNullOrWhiteSpace($Step.Command)) {
+        throw 'Pipeline step command is missing.'
+    }
+    if ($Step.Args -isnot [hashtable]) {
+        throw "Invalid arguments for pipeline command: $($Step.Command)"
+    }
+    Test-ToolCommandArguments `
+        -Command $Step.Command `
+        -Arguments $Step.Args `
+        -Config $Config
+    if ($Step.Output -notin @('Host', 'List', 'Table', 'Discard', 'Store')) {
+        throw "Unsupported pipeline output: $($Step.Output)"
+    }
+    if ($Step.ContainsKey('StopOnEmpty')) {
+        if ($Step.StopOnEmpty -isnot [bool]) {
+            throw "StopOnEmpty must be true or false: $($Step.Command)"
+        }
+        if ($Step.Output -ne 'Store') {
+            throw "StopOnEmpty requires Store output: $($Step.Command)"
+        }
+    }
+    if ($Step.Output -eq 'Store') {
+        if ($Step.Result -isnot [string] -or [string]::IsNullOrWhiteSpace($Step.Result)) {
+            throw "Missing pipeline result name: $($Step.Command)"
+        }
+        if (-not $Config.ContainsKey($Step.Result)) {
+            throw "Unknown pipeline result key: $($Step.Result)"
+        }
+    }
+    elseif ($Step.ContainsKey('Result')) {
+        throw "Result requires Store output: $($Step.Command)"
+    }
+}
+
+
+function Test-PipelineState {
+    param(
+        [hashtable]$Definition,
+        [hashtable]$Config,
+        [string]$State
+    )
+    $ErrorActionPreference = 'Stop'
+    $steps = @(Resolve-PipelineSteps `
+        -Definition $Definition `
+        -State $State)
+    if ($steps.Count -eq 0) {
+        throw "Empty pipeline: $State"
+    }
+    $index = 0
+    foreach ($step in $steps) {
+        $index++
+        try {
+            Test-PipelineStep -Step $step -Config $Config
+        }
+        catch {
+            throw "Pipeline $State, step $index ($($step.Command)): $($_.Exception.Message)"
+        }
+    }
+}
+
+
 function Test-ToolDefinition {
     param(
         [hashtable]$Definition,
-        [hashtable]$Config
+        [hashtable]$Config,
+        [switch]$SkipPipelines
     )
     $ErrorActionPreference = 'Stop'
+    if ($Definition.ACTIONS -isnot [hashtable]) {
+        throw 'ACTIONS must be a hashtable.'
+    }
+    if ($Definition.PIPELINE_STATES -isnot [hashtable]) {
+        throw 'PIPELINE_STATES must be a hashtable.'
+    }
+    if ($Definition.ContainsKey('PIPELINE_STEPS') -and $Definition.PIPELINE_STEPS -isnot [hashtable]) {
+        throw 'PIPELINE_STEPS must be a hashtable.'
+    }
     foreach ($name in $Definition.DEPENDENCIES) {
         $null = Get-Command -Name $name -ErrorAction Stop
     }
@@ -429,56 +522,6 @@ function Test-ToolDefinition {
                 -Config $Config
         }
     }
-    $steps = @()
-    if ($Definition.ContainsKey('PIPELINE_STEPS')) {
-        if ($Definition.PIPELINE_STEPS -isnot [hashtable]) {
-            throw 'PIPELINE_STEPS must be a hashtable.'
-        }
-        $steps += @($Definition.PIPELINE_STEPS.Values)
-    }
-    foreach ($state in $Definition.PIPELINE_STATES.Keys) {
-        $pipeline = @(Resolve-PipelineSteps `
-            -Definition $Definition `
-            -State $state)
-        if ($pipeline.Count -eq 0) {
-            throw "Empty pipeline: $state"
-        }
-        $steps += $pipeline
-    }
-    foreach ($step in $steps) {
-        if ($step -isnot [hashtable]) {
-            throw 'Pipeline step must be a hashtable.'
-        }
-        if (-not $step.Command) {
-            throw 'Pipeline step command is missing.'
-        }
-        if ($step.Args -isnot [hashtable]) {
-            throw "Invalid arguments for pipeline command: $($step.Command)"
-        }
-        Test-ToolCommandArguments `
-            -Command $step.Command `
-            -Arguments $step.Args `
-            -Config $Config
-        if ($step.Output -notin @('Host', 'List', 'Table', 'Discard', 'Store')) {
-            throw "Unsupported pipeline output: $($step.Output)"
-        }
-        if ($step.ContainsKey('StopOnEmpty')) {
-            if ($step.StopOnEmpty -isnot [bool]) {
-                throw "StopOnEmpty must be true or false: $($step.Command)"
-            }
-            if ($step.Output -ne 'Store') {
-                throw "StopOnEmpty requires Store output: $($step.Command)"
-            }
-        }
-        if ($step.Output -eq 'Store') {
-            if ($step.Result -isnot [string] -or [string]::IsNullOrWhiteSpace($step.Result)) {
-                throw "Missing pipeline result name: $($step.Command)"
-            }
-            if (-not $Config.ContainsKey($step.Result)) {
-                throw "Unknown pipeline result key: $($step.Result)"
-            }
-        }
-    }
     if ($null -ne $Definition.STATUS_FN_CONFIG) {
         $statusConfig = $Definition.STATUS_FN_CONFIG
         if ($statusConfig -isnot [hashtable]) {
@@ -497,8 +540,32 @@ function Test-ToolDefinition {
     }
     $null = Read-JsonFile `
         -Path (Join-Path $Config.Root $Definition.CONFIG_DOC)
+    if (-not $SkipPipelines) {
+        if ($Definition.ContainsKey('PIPELINE_STEPS')) {
+            foreach ($key in ($Definition.PIPELINE_STEPS.Keys | Sort-Object)) {
+                try {
+                    Test-PipelineStep `
+                        -Step $Definition.PIPELINE_STEPS[$key] `
+                        -Config $Config
+                }
+                catch {
+                    throw "Pipeline step $key`: $($_.Exception.Message)"
+                }
+            }
+        }
+        foreach ($state in ($Definition.PIPELINE_STATES.Keys | Sort-Object)) {
+            Test-PipelineState `
+                -Definition $Definition `
+                -Config $Config `
+                -State $state
+        }
+    }
 }
 
+
+# ==================================================
+# PIPELINE EXECUTION
+# ==================================================
 
 function Invoke-ToolPipeline {
     param(
@@ -702,6 +769,8 @@ Export-ModuleMember -Function @(
     'Read-ToolConfig'
     'Resolve-ToolArguments'
     'Resolve-PipelineSteps'
+    'Test-PipelineStep'
+    'Test-PipelineState'
     'Test-ToolDefinition'
     'Invoke-ToolPipeline'
     'Get-ToolMenu'

@@ -12,21 +12,21 @@ function Get-DefenderStatus {
     $preferences = Get-MpPreference -ErrorAction Stop
     $status = Get-MpComputerStatus -ErrorAction Stop
     return [PSCustomObject]@{
-        AntivirusEnabled          = $status.AntivirusEnabled
-        AntivirusService          = $status.AMServiceEnabled
-        RealtimeProtection        = $status.RealTimeProtectionEnabled
-        BehaviorMonitoring        = $status.BehaviorMonitorEnabled
-        IOAVProtection            = $status.IoavProtectionEnabled
-        ScriptScanningPreference  = if ($null -ne $preferences.DisableScriptScanning) { -not $preferences.DisableScriptScanning } else { 'Unknown' }
-        BlockAtFirstSeenPreference = if ($null -ne $preferences.DisableBlockAtFirstSeen) { -not $preferences.DisableBlockAtFirstSeen } else { 'Unknown' }
-        ArchiveScanningPreference = if ($null -ne $preferences.DisableArchiveScanning) { -not $preferences.DisableArchiveScanning } else { 'Unknown' }
-        TamperProtection          = $status.IsTamperProtected
-        MAPSReporting             = $Config.MAPSStates[[string][int]$preferences.MAPSReporting]
-        SampleSubmission          = $Config.SampleStates[[string][int]$preferences.SubmitSamplesConsent]
-        PUAProtection             = $Config.PUAStates[[string][int]$preferences.PUAProtection]
-        SignatureVersion          = $status.AntivirusSignatureVersion
-        SignatureLastUpdated      = $status.AntivirusSignatureLastUpdated
-        SignaturesOutOfDate       = $status.DefenderSignaturesOutOfDate
+        AntivirusEnabled           = $status.AntivirusEnabled
+        AntivirusService           = $status.AMServiceEnabled
+        RealtimeProtection         = $status.RealTimeProtectionEnabled
+        BehaviorMonitoring         = $status.BehaviorMonitorEnabled
+        IOAVProtection             = $status.IoavProtectionEnabled
+        ScriptScanningPreference   = if ($null -ne $preferences.DisableScriptScanning) { -not $preferences.DisableScriptScanning } else { 'Unknown' }
+        BlockAtFirstSeenPreference  = if ($null -ne $preferences.DisableBlockAtFirstSeen) { -not $preferences.DisableBlockAtFirstSeen } else { 'Unknown' }
+        ArchiveScanningPreference  = if ($null -ne $preferences.DisableArchiveScanning) { -not $preferences.DisableArchiveScanning } else { 'Unknown' }
+        TamperProtection           = $status.IsTamperProtected
+        MAPSReporting              = $Config.MAPSStates[[string][int]$preferences.MAPSReporting]
+        SampleSubmission           = $Config.SampleStates[[string][int]$preferences.SubmitSamplesConsent]
+        PUAProtection              = $Config.PUAStates[[string][int]$preferences.PUAProtection]
+        SignatureVersion           = $status.AntivirusSignatureVersion
+        SignatureLastUpdated       = $status.AntivirusSignatureLastUpdated
+        SignaturesOutOfDate        = $status.DefenderSignaturesOutOfDate
     }
 }
 
@@ -82,6 +82,7 @@ function Enable-SecuritySetting {
         [Parameter(Mandatory)]
         [string]$Setting
     )
+    $ErrorActionPreference = 'Stop'
     $paths = @(
         foreach ($path in $Config.RegistryProperties.Keys) {
             if ($Config.RegistryProperties[$path] -contains $Setting) {
@@ -106,17 +107,6 @@ function Enable-SecuritySetting {
         throw "SmartScreen policy could not be verified: $Setting"
     }
     Write-Host "SmartScreen policy configured: $Setting" -ForegroundColor Green
-}
-
-
-function Disable-SecuritySetting {
-    param(
-        [Parameter(Mandatory)]
-        [hashtable]$Config,
-        [Parameter(Mandatory)]
-        [string]$Setting
-    )
-    throw 'Disabling SmartScreen through this utility is not supported. Use the supported Windows or Edge security settings.'
 }
 
 
@@ -162,7 +152,6 @@ Export-ModuleMember -Function @(
     'Get-SmartScreenStatus'
     'Get-SecurityMenuStatus'
     'Enable-SecuritySetting'
-    'Disable-SecuritySetting'
     'Get-DefenderConfiguration'
     'Get-SecurityConfiguration'
 )

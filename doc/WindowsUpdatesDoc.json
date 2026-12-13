@@ -5,7 +5,9 @@
             "backup_location": "Absolute filesystem directory path in which the backup folder is created. Supports environment variables, local drives and accessible network shares.",
             "backup_folder": "Single folder name beneath the configured backup location. Stores Windows Update registry and service configuration backups. Existing backups are retained.",
             "menu_width": "Width of the utility menu. Must be an integer between 40 and 160.",
-            "service_timeout": "Service operation timeout in seconds. Must be an integer between 1 and 300."
+            "service_timeout": "Service operation timeout in seconds. Must be an integer between 1 and 300.",
+            "backup_prefix": "Filename prefix for Windows Update configuration backups. Must be a valid single filesystem name.",
+            "timestamp_format": "Date and time format appended to backup filenames. Permitted characters are y, M, d, H, h, m, s, f, F, underscores and hyphens. Use a valid date and time format with sufficient precision to avoid filename collisions."
         }
     },
     "EXAMPLE": {
@@ -13,7 +15,9 @@
             "backup_location": "%USERPROFILE%\\Desktop",
             "backup_folder": "WindowsUpdateBackups",
             "menu_width": 60,
-            "service_timeout": 30
+            "service_timeout": 30,
+            "backup_prefix": "WindowsUpdateState",
+            "timestamp_format": "yyyy-MM-dd_HH-mm-ss-fff"
         }
     }
 }
