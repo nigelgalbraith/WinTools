@@ -6,7 +6,7 @@
     # ==================================================
 
     'TOOL_TYPE' = 'PIPELINE TESTS'
-    'DESCRIPTION' = 'Validate tool definitions and all or selected pipeline structures.'
+    'DESCRIPTION' = 'Validate tool definitions and selected pipeline structures.'
     'CONFIG_PATH' = 'config/TestsConfig.json'
     'CONFIG_DOC' = 'doc/TestsDoc.json'
     'REQUIRES_ADMIN' = $false
@@ -66,7 +66,7 @@
 
     'ACTIONS' = @{
         '1' = @{
-            'Name' = 'Run all pipelines'
+            'Name' = 'Run tests'
             'Color' = 'Green'
             'Confirm' = $null
             'ExecuteState' = 'RUN_TESTS'
@@ -78,20 +78,6 @@
                 }
                 'ConfigKey' = 'SelectedTools'
                 'AllLabel' = 'ALL tools'
-            }
-        }
-        '2' = @{
-            'Name' = 'Run selected pipelines'
-            'Color' = 'Green'
-            'Confirm' = $null
-            'ExecuteState' = 'RUN_SELECTED_TESTS'
-            'TargetSelection' = @{
-                'Title' = 'SELECT TOOL TO TEST'
-                'Command' = 'Write-Output'
-                'Args' = @{
-                    'InputObject' = '@config.ConstantsModules'
-                }
-                'ConfigKey' = 'SelectedTools'
             }
         }
         '0' = @{
@@ -131,6 +117,7 @@
                 'Title' = '@config.PipelineSelectionTitle'
                 'Width' = '@config.MenuWidth'
                 'Prompt' = '@config.PipelineSelectionPrompt'
+                'DisplayProperty' = 'Name'
                 'AllLabel' = '@config.PipelineAllLabel'
             }
             'Output' = 'Store'
@@ -143,17 +130,6 @@
         # --------------------------------------------------
 
         'TEST_PIPELINE_STRUCTURES' = @{
-            'Command' = 'Test-PipelineStructures'
-            'Args' = @{
-                'Tools' = '@config.SelectedTools'
-                'Root' = '@config.Root'
-                'RequiredConstants' = '@config.RequiredConstants'
-                'ComputerName' = '@config.ComputerName'
-            }
-            'Output' = 'Store'
-            'Result' = 'TestResults'
-        }
-        'TEST_SELECTED_PIPELINE_STRUCTURES' = @{
             'Command' = 'Test-PipelineStructures'
             'Args' = @{
                 'Tools' = '@config.SelectedTools'
@@ -193,14 +169,9 @@
 
     'PIPELINE_STATES' = @{
         'RUN_TESTS' = @(
-            'TEST_PIPELINE_STRUCTURES'
-            'SHOW_TEST_RESULTS'
-            'CHECK_TEST_RESULTS'
-        )
-        'RUN_SELECTED_TESTS' = @(
             'GET_PIPELINE_NAMES'
             'SELECT_PIPELINES'
-            'TEST_SELECTED_PIPELINE_STRUCTURES'
+            'TEST_PIPELINE_STRUCTURES'
             'SHOW_TEST_RESULTS'
             'CHECK_TEST_RESULTS'
         )

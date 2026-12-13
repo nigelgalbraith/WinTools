@@ -12,23 +12,30 @@ function Get-TestPipelineNames {
         [string[]]$RequiredConstants
     )
     $ErrorActionPreference = 'Stop'
-    if ($Tools.Count -ne 1) {
-        throw 'Select exactly one tool for individual pipeline validation.'
+    if ($Tools.Count -eq 0) {
+        throw 'No tool definitions selected.'
     }
-    $tool = $Tools[0]
-    Assert-SafeFileName -Name $tool
-    $path = Join-Path (Join-Path $Root 'constants') $tool
-    $definition = Import-ToolDefinition `
-        -Path $path `
-        -RequiredConstants $RequiredConstants
-    if ($definition.PIPELINE_STATES -isnot [hashtable]) {
-        throw 'PIPELINE_STATES must be a hashtable.'
+    foreach ($tool in ($Tools | Sort-Object -Unique)) {
+        Assert-SafeFileName -Name $tool
+        $path = Join-Path (Join-Path $Root 'constants') $tool
+        $definition = Import-ToolDefinition `
+            -Path $path `
+            -RequiredConstants $RequiredConstants
+        if ($definition.PIPELINE_STATES -isnot [hashtable]) {
+            throw "PIPELINE_STATES must be a hashtable: $tool"
+        }
+        $states = @($definition.PIPELINE_STATES.Keys | Sort-Object)
+        if ($states.Count -eq 0) {
+            throw "No pipeline states defined: $tool"
+        }
+        foreach ($state in $states) {
+            [PSCustomObject]@{
+                Tool     = $tool
+                Pipeline = $state
+                Name     = "$tool - $state"
+            }
+        }
     }
-    $states = @($definition.PIPELINE_STATES.Keys | Sort-Object)
-    if ($states.Count -eq 0) {
-        throw 'No pipeline states defined.'
-    }
-    return $states
 }
 
 
@@ -42,7 +49,7 @@ function Test-PipelineStructures {
         [string]$Root,
         [string[]]$RequiredConstants,
         [string]$ComputerName,
-        [string[]]$Pipelines
+        [object[]]$Pipelines
     )
     $ErrorActionPreference = 'Stop'
     if ($Tools.Count -eq 0) {
@@ -50,21 +57,36 @@ function Test-PipelineStructures {
     }
     $selectedOnly = $PSBoundParameters.ContainsKey('Pipelines')
     if ($selectedOnly) {
-        if ($Tools.Count -ne 1) {
-            throw 'Individual pipeline validation requires exactly one tool.'
-        }
         if ($Pipelines.Count -eq 0) {
             throw 'No pipelines selected.'
         }
+        foreach ($pipeline in $Pipelines) {
+            if ($pipeline.Tool -isnot [string] -or $pipeline.Tool -notin $Tools) {
+                throw 'Invalid pipeline tool selection.'
+            }
+            if ($pipeline.Pipeline -isnot [string] -or [string]::IsNullOrWhiteSpace($pipeline.Pipeline)) {
+                throw 'Invalid pipeline state selection.'
+            }
+        }
     }
-    foreach ($tool in $Tools) {
+    foreach ($tool in ($Tools | Sort-Object -Unique)) {
         $definition = $null
         $config = $null
         $states = @()
+        $available = @()
         $ready = $false
+        $comprehensive = -not $selectedOnly
         $detail = ''
         if ($selectedOnly) {
-            $states = @($Pipelines | Sort-Object -Unique)
+            $states = @(
+                $Pipelines |
+                    Where-Object { $_.Tool -eq $tool } |
+                    ForEach-Object { $_.Pipeline } |
+                    Sort-Object -Unique
+            )
+            if ($states.Count -eq 0) {
+                continue
+            }
         }
         try {
             Assert-SafeFileName -Name $tool
@@ -85,6 +107,7 @@ function Test-PipelineStructures {
                         throw "Unknown pipeline state: $state"
                     }
                 }
+                $comprehensive = $states.Count -eq $available.Count
             }
             else {
                 $states = $available
@@ -139,7 +162,7 @@ function Test-PipelineStructures {
                 Detail   = $_.Exception.Message
             }
         }
-        if (-not $selectedOnly -and $definition.PIPELINE_STEPS -is [hashtable]) {
+        if ($comprehensive -and $definition.PIPELINE_STEPS -is [hashtable]) {
             foreach ($key in ($definition.PIPELINE_STEPS.Keys | Sort-Object)) {
                 try {
                     Test-PipelineStep `
@@ -242,7 +265,7 @@ function Show-TestResults {
     Write-Host ''
     Write-Host 'PIPELINE VALIDATION SUMMARY' -ForegroundColor Cyan
     Write-Host ('=' * 60) -ForegroundColor Cyan
-    Write-Host "Tools selected         : $($definitions.Count)"
+    Write-Host "Tools checked          : $($definitions.Count)"
     Write-Host "Tool definitions passed: $definitionsPassed" -ForegroundColor Green
     Write-Host "Tool definitions failed: $definitionsFailed" -ForegroundColor Red
     Write-Host "Reusable step failures : $($stepFailures.Count)" -ForegroundColor Red

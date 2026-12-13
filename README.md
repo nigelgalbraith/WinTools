@@ -76,6 +76,10 @@ Resetting individual printer queues cancels pending jobs without backing them up
 
 Service timeouts, backup filename prefixes and timestamp formats are configurable.
 
+Service restart operations reuse the existing stop and start execution steps.
+
+Queue backup selection includes regular queue backups and pre-restore queue backups matching the configured filename prefixes.
+
 
 ### Windows Security
 
@@ -197,6 +201,8 @@ An UNUSED result does not establish that a function can safely be removed.
 ### Pipeline Tests
 
 - Select individual tool definitions or all configured definitions.
+- Select individual pipeline states from a selected tool definition.
+- Automatically discover available pipeline states.
 - Load tool constants.
 - Validate application configuration.
 - Load required utility modules.
@@ -206,6 +212,23 @@ An UNUSED result does not establish that a function can safely be removed.
 - Display individual validation results.
 - Display definition, pipeline and failure totals.
 - Report skipped pipeline states when preparation fails.
+
+The Pipeline Tests menu provides:
+
+| Option | Description |
+|---|---|
+| Run all pipelines | Validate all pipeline states and reusable steps for an individual tool or all configured tools |
+| Run selected pipelines | Select one tool and validate an individual pipeline or all its pipeline states |
+
+Pipeline names are discovered automatically from the selected constants file.
+
+New pipeline states do not require changes to the testing utility or testing configuration.
+
+Comprehensive validation independently checks all reusable pipeline steps.
+
+Selected pipeline validation checks the steps belonging to the selected pipeline states.
+
+General tool-definition validation is performed in both modes.
 
 Pipeline tests perform structural validation without executing administrative application pipelines.
 
@@ -238,14 +261,20 @@ Standalone application configuration and execution are managed within their resp
 
 ## Menu Navigation
 
-Each tool provides the following standard options:
+Each tool provides the following standard options at its top-level menu:
 
 - `H` - View configuration help.
 - `0` - Return to the main menu.
 
+Option `0` in a grouped submenu returns to the previous menu.
+
 Option `0` in the main menu exits the toolkit.
 
 Tools supporting target selection may provide individual selections and an All option.
+
+Cancelling target selection prevents the associated operation from executing.
+
+Cancelling the second selection in the Pipeline Tests utility stops the current testing pipeline and returns through the standard return prompt.
 
 
 ## Repository Structure
@@ -323,6 +352,8 @@ WinPowershellTools/
 The loader does not define individual application pipelines.
 
 Application workflow is defined in the corresponding constants file.
+
+Additional application-specific selections may be defined as explicit pipeline steps using shared selection functions.
 
 
 ### Tool Constants
@@ -431,6 +462,8 @@ Pipeline Tests provides:
 |---|---|
 | constants_modules | Tool definitions available for validation |
 
+Individual pipeline names are discovered from the selected tool definition and are not stored in TestsConfig.json.
+
 Configuration values are validated and combined with fixed configuration constants before tool execution.
 
 Supported validation types:
@@ -472,7 +505,7 @@ Documentation uses a consistent nested structure:
 ```
 
 - DESCRIPTION documents the available configuration fields.
-- EXAMPLE provides valid example configuration values.
+- EXAMPLE provides example configuration values.
 
 Configuration documentation is available through the standard `H` menu option.
 
@@ -515,6 +548,8 @@ A step contains:
 
 `Result` is required when the output mode is Store.
 
+`StopOnEmpty` applies only to Store output.
+
 Supported output modes:
 
 - Host
@@ -523,20 +558,81 @@ Supported output modes:
 - Discard
 - Store
 
-Configuration references use:
 
-```text
-@config
-@config.PropertyName
+### Configuration References
+
+Pipeline arguments support literal values and configuration references.
+
+Supported reference forms:
+
+| Reference | Description |
+|---|---|
+| @config | Complete configuration dictionary |
+| @config.PropertyName | Individual configuration value or stored result |
+| @config.PropertyName.ChildProperty | Nested configuration property |
+
+Example passing the complete configuration:
+
+```powershell
+'Args' = @{
+    'Config' = '@config'
+}
 ```
 
-The first passes the complete configuration dictionary.
+Example passing individual configuration values:
 
-The second passes an individual configuration value or previously stored result.
+```powershell
+'Args' = @{
+    'Name' = '@config.ServiceName'
+    'Timeout' = '@config.ServiceTimeout'
+}
+```
+
+Example passing nested configuration properties:
+
+```powershell
+'Args' = @{
+    'Snapshot' = '@config.RestoreConfiguration.Registry'
+    'RegistryProperties' = '@config.RegistryProperties'
+}
+```
+
+Array arguments may contain multiple configuration references.
+
+Example:
+
+```powershell
+'Args' = @{
+    'Path' = '@config.BackupPath'
+    'Filter' = '@config.BackupFilter'
+    'Prefixes' = @(
+        '@config.BackupPrefix'
+        '@config.RestorePrefix'
+    )
+}
+```
+
+Array arguments may also contain a combination of literal values and configuration references.
+
+Configuration references are resolved before command execution.
+
+Nested references support dictionary entries and properties of PowerShell custom objects.
+
+Unknown configuration keys are rejected.
+
+Nested references whose parent values have not yet been populated may be deferred during structural validation.
+
+Nested property availability is checked during runtime argument resolution.
 
 Stored results replace the previous value of their destination configuration key.
 
 Store does not append values to existing configuration collections.
+
+Initial result values determine whether stored results are treated as collections or individual values.
+
+Array result destinations should be initialised with `@()`.
+
+Single result destinations may be initialised with `$null`.
 
 
 ### Pipeline States
@@ -563,6 +659,18 @@ Combined operations reuse existing pipeline steps wherever practical.
 Independent application operations should be coordinated through pipeline states rather than application-specific orchestration functions.
 
 Validation, backup preparation, destructive operations and completion reporting must occur in the required order.
+
+Example service restart pipeline:
+
+```powershell
+'RESTART' = @(
+    'STOP_SPOOLER'
+    'START_SPOOLER'
+    'SHOW_SERVICE'
+)
+```
+
+Existing service operation steps are reused rather than defining an additional application-specific restart operation.
 
 
 ### Target Selection
@@ -607,9 +715,68 @@ Target selection supports:
 - Optional discovery pipelines.
 - Storage of selected targets in configuration.
 
-The loader coordinates target selection using shared display functions.
+The loader coordinates initial target selection using shared display functions.
 
 Additional target preparation functions are unnecessary when existing commands can provide the required targets directly.
+
+
+### Additional Pipeline Selections
+
+Additional selections may be implemented as execution steps within an application pipeline.
+
+The Pipeline Tests utility uses this approach to select individual pipeline states after selecting a tool definition.
+
+The first step discovers the available pipeline names:
+
+```powershell
+'GET_PIPELINE_NAMES' = @{
+    'Command' = 'Get-TestPipelineNames'
+    'Args' = @{
+        'Tools' = '@config.SelectedTools'
+        'Root' = '@config.Root'
+        'RequiredConstants' = '@config.RequiredConstants'
+    }
+    'Output' = 'Store'
+    'Result' = 'AvailablePipelines'
+    'StopOnEmpty' = $true
+}
+```
+
+The next step uses the shared target selection function:
+
+```powershell
+'SELECT_PIPELINES' = @{
+    'Command' = 'Select-ToolTargets'
+    'Args' = @{
+        'Targets' = '@config.AvailablePipelines'
+        'Title' = '@config.PipelineSelectionTitle'
+        'Width' = '@config.MenuWidth'
+        'Prompt' = '@config.PipelineSelectionPrompt'
+        'AllLabel' = '@config.PipelineAllLabel'
+    }
+    'Output' = 'Store'
+    'Result' = 'SelectedPipelines'
+    'StopOnEmpty' = $true
+}
+```
+
+The selected values are passed explicitly to subsequent execution steps.
+
+The complete selected pipeline testing workflow is:
+
+```powershell
+'RUN_SELECTED_TESTS' = @(
+    'GET_PIPELINE_NAMES'
+    'SELECT_PIPELINES'
+    'TEST_SELECTED_PIPELINE_STRUCTURES'
+    'SHOW_TEST_RESULTS'
+    'CHECK_TEST_RESULTS'
+)
+```
+
+Cancelling pipeline selection produces an empty selection and stops subsequent execution.
+
+The existing loader and state machine are reused without introducing testing-specific menu logic.
 
 
 ### Utility Modules
@@ -641,6 +808,8 @@ Application workflow should remain explicit in the pipeline.
 Administrative operations use terminating errors wherever practical.
 
 Failed pipeline steps stop subsequent execution.
+
+Steps configured with StopOnEmpty may stop execution without reporting an operation failure when no result is returned.
 
 Errors do not automatically reverse earlier successful operations.
 
@@ -686,6 +855,8 @@ The loader discovers new tool definitions automatically.
 No application-specific changes to ToolLoader.ps1 should be required.
 
 To include the new tool in Pipeline Tests, add its constants filename to TestsConfig.json.
+
+All pipeline states belonging to the configured tool definition are discovered automatically.
 
 To include its specialist module in Function Analysis, add its module filename to FunctionsConfig.json.
 
@@ -860,7 +1031,7 @@ Extraction does not overwrite existing destination files.
 
 Failed extraction attempts to remove files created during that extraction operation.
 
-Cleanup failures are reported.
+Cleanup failures are reported where supported.
 
 Archive validation does not authenticate the origin of a selected backup.
 
@@ -880,6 +1051,8 @@ The backup is checked against the selected spool files again before deletion.
 Changes to the spool file list after backup preparation are detected.
 
 The existing print queue is backed up before restoration when spool files are present.
+
+Queue restoration selection includes backups matching either the configured queue backup prefix or the configured pre-restore backup prefix.
 
 Failed restoration attempts to recover the original queue when recovery can proceed safely.
 
@@ -922,6 +1095,8 @@ Validation includes the expected computer, required backup properties, registry 
 A backup of the current configuration is created before restoration.
 
 Registry and service restoration are separate pipeline operations.
+
+Nested configuration references pass the corresponding backup sections to the shared restoration functions.
 
 Restoration verification occurs before completion reporting.
 
@@ -972,6 +1147,10 @@ Definition validation checks include:
 
 Validation does not execute administrative pipelines or create backup directories.
 
+Configuration reference validation includes references supplied within array arguments.
+
+Nested configuration reference validation may defer property availability checks when the parent result has not yet been populated.
+
 Command argument validation does not guarantee valid runtime argument values, dynamic parameters or successful administrative operations.
 
 
@@ -979,28 +1158,136 @@ Command argument validation does not guarantee valid runtime argument values, dy
 
 The Pipeline Tests utility allows individual or combined structural validation of configured tool definitions.
 
+Two validation workflows are available.
+
+
+#### Run All Pipelines
+
+1. Select Run all pipelines.
+2. Select an individual tool definition or ALL tools.
+3. Validate the selected tool definitions.
+4. Independently validate their reusable pipeline steps.
+5. Validate every pipeline state belonging to the selected tools.
+6. Display results and summary.
+7. Check the overall validation result.
+
+This is the comprehensive structural validation workflow.
+
+
+#### Run Selected Pipelines
+
+1. Select Run selected pipelines.
+2. Select an individual tool definition.
+3. Discover available pipeline names from the selected definition.
+4. Select an individual pipeline or ALL pipelines.
+5. Validate the selected tool definition.
+6. Validate the selected pipeline states and their execution steps.
+7. Display results and summary.
+8. Check the overall validation result.
+
+Individual pipeline selection requires exactly one tool definition.
+
+Unrelated reusable pipeline steps are not independently validated in this mode.
+
+Selecting ALL pipelines in this mode validates every pipeline state belonging to the selected tool, but does not independently check unused reusable step definitions.
+
+Use Run all pipelines for comprehensive validation of reusable step definitions.
+
+
+#### Pipeline Discovery
+
+Pipeline names are obtained automatically from the PIPELINE_STATES section of the selected constants file.
+
+Example printer pipeline names:
+
+```text
+BACKUP_CONFIGURATION
+BACKUP_QUEUE
+CLEAR_QUEUE
+DISABLE
+ENABLE
+FOLDER
+FULL_RESET
+REMOVE_DRIVERS
+REMOVE_PRINTERS
+RESET_PRINTER_QUEUES
+RESET_SYSTEM
+RESTART
+RESTORE_CONFIGURATION
+RESTORE_QUEUE
+START
+STOP
+VIEW
+VIEW_ALL
+VIEW_DRIVERS
+VIEW_JOBS
+VIEW_PRINTERS
+```
+
+Pipeline names are sorted for presentation.
+
+The list reflects the current selected tool definition.
+
+Adding or removing pipeline states does not require changes to TestsConstants.psd1 or TestsConfig.json.
+
+
+#### Validation Functions
+
+| Function | Purpose |
+|---|---|
+| Get-TestPipelineNames | Discover pipeline state names from one tool definition |
+| Test-PipelineStructures | Coordinate comprehensive or selected structural validation |
+| Test-ToolDefinition | Validate general tool definitions and configuration references |
+| Test-PipelineStep | Validate an individual execution step |
+| Test-PipelineState | Resolve and validate the steps in a named pipeline state |
+| Show-TestResults | Display validation results and totals |
+| Assert-TestResults | Reject failed, skipped or invalid validation results |
+
+The testing utility reuses the existing state machine validation functions.
+
+Application workflow remains defined in TestsConstants.psd1.
+
+
+#### Validation Results
+
 Tool definitions and individual pipeline states are validated separately.
 
-Reusable pipeline step validation failures are reported.
+Independent reusable pipeline step failures are reported during comprehensive validation.
 
-A preparation failure produces a failed definition result and skipped results for pipeline states that could not be validated.
+A preparation failure produces a failed definition result and skipped results for known pipeline states that could not be validated.
 
-Each pipeline state receives its own validation result.
+Each selected pipeline state receives its own validation result.
 
 Results are displayed separately from the validation operation.
 
+Example:
+
+```text
+PrintersConstants.psd1
+------------------------------------------------------------
+PASS     DEFINITION
+PASS     BACKUP_QUEUE
+PASS     CLEAR_QUEUE
+PASS     RESTORE_QUEUE
+```
+
 The summary distinguishes:
 
-- Tool definition results.
-- Reusable pipeline step failures.
-- Pipeline states checked.
-- Passed pipeline states.
-- Failed pipeline states.
-- Skipped pipeline states.
+- Tools selected.
+- Tool definitions passed.
+- Tool definitions failed.
+- Reusable step failures.
+- Pipelines selected.
+- Pipelines checked.
+- Pipelines passed.
+- Pipelines failed.
+- Pipelines skipped.
 
 Failed or skipped results prevent successful overall test completion.
 
-Structural validation does not execute the selected pipelines.
+Structural validation does not execute the selected application pipelines.
+
+General definition validation may report problems outside the individually selected pipeline.
 
 A PASS result does not establish that the associated administrative operation will succeed.
 
@@ -1042,6 +1329,14 @@ Runtime testing should include:
 - Configuration field validation.
 - Target selection and cancellation.
 - Pipeline result passing.
+- Nested configuration references.
+- Array configuration references.
+- Comprehensive pipeline validation.
+- Individual tool validation.
+- Individual pipeline discovery.
+- Individual pipeline selection.
+- ALL pipeline selection.
+- Cancellation during additional pipeline selection.
 - Individual pipeline validation reporting.
 - Backup creation and verification.
 - Backup prefix filtering.
@@ -1086,6 +1381,8 @@ Runtime testing should include:
 - WinGet operations depend on source availability and installer support.
 - Static function analysis cannot detect every runtime invocation.
 - Comment-based function documentation depends on available source documentation.
+- Selected pipeline testing does not independently validate unrelated reusable steps.
+- Structural validation does not establish complete pipeline data-flow correctness.
 - Structural validation does not guarantee successful runtime execution.
 
 Install Windows security updates regularly.
