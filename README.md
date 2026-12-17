@@ -1,10 +1,8 @@
-
 # WinPowershellTools
 
 Menu-driven PowerShell toolkit for Windows administration, maintenance and automation.
 
 The toolkit uses a configuration-driven architecture with reusable execution steps, grouped pipelines, explicit result passing and shared utility modules.
-
 
 ## Requirements
 
@@ -15,9 +13,9 @@ The toolkit uses a configuration-driven architecture with reusable execution ste
 - PrintManagement components for printer management.
 - PrintBRM for printer configuration backup and restoration.
 - WinGet for application search, download and installation.
+- Classic Outlook for Windows for the Outlook Migration Tool (New Outlook is not supported).
 
 Run the toolkit from a trusted local repository.
-
 
 ## Running the Toolkit
 
@@ -34,7 +32,6 @@ Alternatively, from Windows PowerShell in the repository root:
 ```
 
 The loader requests administrator privileges through Windows UAC when required.
-
 
 ## Available Tools
 
@@ -80,7 +77,6 @@ Service restart operations reuse the existing stop and start execution steps.
 
 Queue backup selection includes regular queue backups and pre-restore queue backups matching the configured filename prefixes.
 
-
 ### Windows Security
 
 - View Microsoft Defender status.
@@ -102,7 +98,6 @@ Configuration backups are created before supported SmartScreen policy changes.
 Registry policy values do not necessarily represent effective protection.
 
 Backup filename prefixes and timestamp formats are configurable.
-
 
 ### Windows Updates
 
@@ -135,7 +130,6 @@ Install Windows security updates regularly.
 
 Service timeouts, backup filename prefixes and timestamp formats are configurable.
 
-
 ### Application Downloads and Installation
 
 - Generate software lists from WinGet.
@@ -159,11 +153,15 @@ Application installation can be disabled through configuration without disabling
 
 Silent installation is configurable and depends on installer support.
 
-
 ### File Management
 
 Provides a separate menu-driven utility for filesystem operations defined by FileManagementConstants.psd1.
 
+### Email Management
+
+Provides menu access to the standalone Outlook Migration Tool through EmailManagementConstants.psd1.
+
+The migration application runs in its own Windows PowerShell process and manages its own configuration, graphical interface and utility modules.
 
 ### Function Analysis
 
@@ -196,7 +194,6 @@ Possible references are displayed separately from detected command and pipeline 
 Static analysis does not establish actual runtime usage.
 
 An UNUSED result does not establish that a function can safely be removed.
-
 
 ### Pipeline Tests
 
@@ -250,7 +247,6 @@ Validation statuses:
 
 Failed or skipped validation results prevent a successful overall test result.
 
-
 ## Standalone Applications
 
 Standalone applications are maintained separately from the main menu-driven toolkit.
@@ -261,8 +257,60 @@ The applications directory includes:
 - DuplicateRemovalTool.
 - GenerateSoftwareListWinGet.
 - GenerateSoftwareListHTML.
+- OutlookMigrationTool.
 
 Standalone application configuration and execution are managed within their respective application directories.
+
+### Outlook Migration Tool (Untested)
+
+Graphical email migration utility for copying messages from an Outlook PST into a configured IMAP or Exchange mailbox, including Microsoft 365.
+
+- Discover Classic Outlook profiles and attached PST files.
+- Open native Outlook profile management to create a destination profile.
+- Select a source profile, PST, destination profile and mailbox.
+- Display email folders, message counts and sizes.
+- Select individual folders or all folders.
+- Filter emails by date range.
+- Create a complete SHA256-verified PST backup and separate working copy.
+- Map standard mail folders to destination standard folders and optionally preserve custom folder hierarchy.
+- Optionally skip detected duplicate emails.
+- Display migration progress, persistent logs and completion results.
+- Request cancellation between operations.
+
+Run from Email Management in the main menu or launch:
+
+```text
+applications/OutlookMigrationTool/OutlookMigrationTool.bat
+```
+
+Classic Outlook for Windows must be installed and configured. The application uses the Outlook COM Object Model and MAPI; it does not connect directly to IMAP or Exchange servers.
+
+The current implementation requires separate source and destination profiles. The source PST must be attached to the source profile, and the destination profile must contain a configured IMAP or Exchange account. Same-profile migration and PST-to-PST migration are not currently supported.
+
+Outlook must close before the PST backup is created. Only the working PST is attached for migration; the original PST and verified backup are not used as migration working files. The working PST must reside on a local fixed drive outside recognised OneDrive directories.
+
+The application migrates email only. Contacts, calendars, tasks and other non-mail data are not migrated. Duplicate detection is not exhaustive. Cancellation does not interrupt an active backup or COM operation, and previously copied messages and created folders are not automatically rolled back.
+
+Outlook handles server synchronisation. Local copy verification does not establish that all messages have reached the server. Check destination webmail before retiring the original profile or deleting retained files. New Outlook may be used after successful server synchronisation.
+
+The application has undergone static review only. Windows PowerShell 5.1 and Classic Outlook runtime testing remain outstanding. Use disposable test data and a test mailbox before production use.
+
+Application structure:
+
+```text
+applications/OutlookMigrationTool/
+├── OutlookMigrationTool.bat
+├── OutlookMigrationTool.ps1
+├── config/
+│   └── OutlookMigrationConfig.json
+└── modules/
+    ├── FileUtils.psm1
+    ├── GuiUtils.psm1
+    ├── LoggingUtils.psm1
+    ├── MigrationUtils.psm1
+    ├── OutlookUtils.psm1
+    └── TreeUtils.psm1
+```
 
 
 ## Menu Navigation
@@ -282,7 +330,6 @@ Cancelling target selection prevents the associated operation from executing.
 
 Cancelling the second selection in the Pipeline Tests utility stops the current testing pipeline and returns through the standard return prompt.
 
-
 ## Repository Structure
 
 Main toolkit structure:
@@ -296,9 +343,11 @@ WinPowershellTools/
 │   ├── DuplicateRemovalTool/
 │   ├── FileCopyTool/
 │   ├── GenerateSoftwareListWinGet/
-│   └── GenerateSoftwareListHTML/
+│   ├── GenerateSoftwareListHTML/
+│   └── OutlookMigrationTool/
 ├── config/
 │   ├── DownloadsConfig.json
+│   ├── EmailManagementConfig.json
 │   ├── FileManagementConfig.json
 │   ├── FunctionsConfig.json
 │   ├── PrintersConfig.json
@@ -307,6 +356,7 @@ WinPowershellTools/
 │   └── WindowsUpdatesConfig.json
 ├── constants/
 │   ├── DownloadsConstants.psd1
+│   ├── EmailManagementConstants.psd1
 │   ├── FileManagementConstants.psd1
 │   ├── FunctionConstants.psd1
 │   ├── PrintersConstants.psd1
@@ -315,6 +365,7 @@ WinPowershellTools/
 │   └── WindowsUpdatesConstants.psd1
 ├── doc/
 │   ├── DownloadsDoc.json
+│   ├── EmailManagementDoc.json
 │   ├── FileManagementDoc.json
 │   ├── FunctionDoc.json
 │   ├── PrintersDoc.json
@@ -338,7 +389,6 @@ WinPowershellTools/
     └── ZipUtils.psm1
 ```
 
-
 ## Architecture
 
 ### Tool Loader
@@ -360,7 +410,6 @@ The loader does not define individual application pipelines.
 Application workflow is defined in the corresponding constants file.
 
 Additional application-specific selections may be defined as explicit pipeline steps using shared selection functions.
-
 
 ### Tool Constants
 
@@ -388,7 +437,6 @@ Each tool has a corresponding PowerShell data file in the `constants` directory.
 Constants files define fixed application configuration, workflow and execution ordering.
 
 User-editable settings are defined in JSON configuration files.
-
 
 ### Configuration
 
@@ -488,7 +536,6 @@ Directory paths support Windows environment variables, local drives and accessib
 
 Relative paths are used only where the corresponding configuration field permits them.
 
-
 ### Configuration Documentation
 
 Each tool has a corresponding JSON documentation file in the `doc` directory.
@@ -516,7 +563,6 @@ Documentation uses a consistent nested structure:
 Configuration documentation is available through the standard `H` menu option.
 
 Configuration documentation must be updated whenever configuration fields or validation requirements change.
-
 
 ### Pipeline Steps
 
@@ -563,7 +609,6 @@ Supported output modes:
 - Table
 - Discard
 - Store
-
 
 ### Configuration References
 
@@ -640,7 +685,6 @@ Array result destinations should be initialised with `@()`.
 
 Single result destinations may be initialised with `$null`.
 
-
 ### Pipeline States
 
 Pipeline states group reusable execution steps into individual or combined operations.
@@ -677,7 +721,6 @@ Example service restart pipeline:
 ```
 
 Existing service operation steps are reused rather than defining an additional application-specific restart operation.
-
 
 ### Target Selection
 
@@ -726,7 +769,6 @@ The loader coordinates initial target selection using shared display functions.
 The existing AllLabel field enables selection of all available targets without requiring a separate menu action or execution pipeline.
 
 Additional target preparation functions are unnecessary when existing commands can provide the required targets directly.
-
 
 ### Additional Pipeline Selections
 
@@ -821,7 +863,6 @@ Selected discovery errors are converted into failed definition results by the ex
 
 The existing loader, selection functions and state machine are reused without introducing testing-specific menu logic or duplicate execution pipelines.
 
-
 ### Utility Modules
 
 Shared modules provide reusable operations for:
@@ -845,7 +886,6 @@ Functions may retain internal validation, error handling and transaction protect
 
 Application workflow should remain explicit in the pipeline.
 
-
 ### Error Handling
 
 Administrative operations use terminating errors wherever practical.
@@ -861,7 +901,6 @@ Operations requiring a protected filesystem or service transaction may use inter
 Recovery failures must be reported rather than presented as successful operations.
 
 Successful structural validation does not establish that all runtime argument values or operating system conditions will be valid.
-
 
 ## Adding a New Tool
 
@@ -902,7 +941,6 @@ To include the new tool in Pipeline Tests, add its constants filename to TestsCo
 All pipeline states belonging to the configured tool definition are discovered automatically.
 
 To include its specialist module in Function Analysis, add its module filename to FunctionsConfig.json.
-
 
 ## Coding Conventions
 
@@ -948,7 +986,6 @@ Standard subsection comments:
 # SUBSECTION NAME
 # --------------------------------------------------
 ```
-
 
 ## Backups
 
@@ -1050,7 +1087,6 @@ Existing backups are retained.
 
 Changing the configured location does not move existing backup files.
 
-
 ### ZIP Backup Verification
 
 Verified ZIP backups are created using a temporary pending filename.
@@ -1077,7 +1113,6 @@ Failed extraction attempts to remove files created during that extraction operat
 Cleanup failures are reported where supported.
 
 Archive validation does not authenticate the origin of a selected backup.
-
 
 ### Printer Backups
 
@@ -1107,7 +1142,6 @@ Printer configuration backups are created before supported printer removal and r
 
 PrintBRM configuration exports are checked for successful command completion and non-empty output files.
 
-
 ### Security Backups
 
 Security backups contain:
@@ -1120,7 +1154,6 @@ Security backups contain:
 Security configuration backups are provided for inspection and record keeping.
 
 Automatic security configuration restoration is not implemented.
-
 
 ### Windows Update Backups
 
@@ -1145,6 +1178,23 @@ Restoration verification occurs before completion reporting.
 
 Automatic rollback of the entire restoration operation is not implemented.
 
+### Outlook PST Backups
+
+The Outlook Migration Tool uses its own backup configuration rather than the administrative backup_location and backup_folder settings.
+
+| Setting | Default |
+|---|---|
+| Backup location | %DESKTOP%\OutlookBackup |
+| Working location | %LOCALAPPDATA%\OutlookMigrationTool\Working |
+| Logging location | %DESKTOP%\OutlookMigrationLogs |
+| Hash algorithm | SHA256 |
+| Backup suffix | _Backup |
+| Working suffix | _Working |
+| Timestamp format | yyyyMMdd-HHmmss-fff |
+
+The complete source PST is backed up regardless of selected folders or date range. A separate working copy is created from the verified backup. Both files are retained for inspection and recovery. Allow sufficient disk space for both copies.
+
+PST files and migration logs may contain private information and must not be committed to the repository.
 
 ### Backup Security
 
@@ -1155,7 +1205,6 @@ Backup files may contain computer-specific information, printer details or print
 Do not commit generated backups to the public repository.
 
 Backup integrity verification does not establish that an externally supplied backup is trustworthy.
-
 
 ## Validation and Testing
 
@@ -1196,13 +1245,11 @@ Nested configuration reference validation may defer property availability checks
 
 Command argument validation does not guarantee valid runtime argument values, dynamic parameters or successful administrative operations.
 
-
 ### Pipeline Tests
 
 The Pipeline Tests utility provides structural validation of configured tool definitions and selected pipeline states.
 
 A single Run tests action provides both individual and comprehensive validation through the existing target selection functionality.
-
 
 #### Testing Workflow
 
@@ -1234,7 +1281,6 @@ The existing Select-ToolTargets function handles individual and ALL selections.
 No separate menu action or validation pipeline is required for comprehensive testing.
 
 Unrelated reusable pipeline steps are not independently validated when only part of a tool's pipeline collection is selected.
-
 
 #### Pipeline Discovery
 
@@ -1278,7 +1324,6 @@ The existing ALL selection returns all available pipeline targets.
 
 Adding or removing pipeline states does not require changes to TestsConstants.psd1 or TestsConfig.json.
 
-
 #### Pipeline Discovery Failures
 
 Individual tool definitions may fail pipeline discovery because of:
@@ -1321,7 +1366,6 @@ This error handling applies to pipeline discovery within the Pipeline Tests util
 
 Initial tool discovery performed by ToolLoader.ps1 is a separate operation and is not affected by this error-handling mechanism.
 
-
 #### Validation Functions
 
 | Function | Purpose |
@@ -1338,7 +1382,6 @@ Initial tool discovery performed by ToolLoader.ps1 is a separate operation and i
 The testing utility reuses the existing state machine validation functions.
 
 Application workflow remains defined in TestsConstants.psd1.
-
 
 #### Validation Results
 
@@ -1363,12 +1406,10 @@ PASS     DEFINITION
 PASS     BACKUP_QUEUE
 PASS     CLEAR_QUEUE
 PASS     RESTORE_QUEUE
-
 SecurityConstants.psd1
 ------------------------------------------------------------
 FAIL     DEFINITION
          PIPELINE_STATES must be a hashtable: SecurityConstants.psd1
-
 WindowsUpdatesConstants.psd1
 ------------------------------------------------------------
 PASS     DEFINITION
@@ -1397,7 +1438,6 @@ General definition validation may report problems outside the individually selec
 
 A PASS result does not establish that the associated administrative operation will succeed.
 
-
 ### Function Analysis
 
 The Function Analysis utility provides static source inspection.
@@ -1420,7 +1460,6 @@ Static pipeline command references indicate configured usage, not actual runtime
 Dynamic command invocation may not be detected.
 
 An UNUSED result is not sufficient evidence that a function can safely be removed.
-
 
 ### Runtime Testing
 
@@ -1463,10 +1502,18 @@ Runtime testing should include:
 - Application search, download and installation.
 - Function analysis and documentation extraction.
 
+### Outlook Migration Runtime Testing
+
+Test the standalone application separately from structural pipeline validation using Classic Outlook, a disposable source PST and a configured test IMAP or Exchange mailbox in a separate profile.
+
+Verify profile discovery, folder selection, date filtering, backup integrity, working PST attachment and detachment, standard and nested folder mapping, duplicate handling, attachments, cancellation, persistent logging and destination webmail synchronisation. Confirm that the original PST and backup remain intact.
 
 ## Limitations
 
 - Windows PowerShell 5.1 runtime testing is required.
+- Outlook Migration Tool requires Classic Outlook for Windows and separate source and destination profiles.
+- Outlook Migration Tool runtime compatibility and migration results remain unverified.
+- Outlook Migration Tool does not verify server-side synchronisation or provide automatic migration rollback.
 - Automatic operation-wide rollback is not implemented.
 - Concurrent toolkit instances are not prevented.
 - Failed pipelines may leave earlier changes applied.
@@ -1501,7 +1548,6 @@ Runtime testing should include:
 - Structural validation does not guarantee successful runtime execution.
 
 Install Windows security updates regularly.
-
 
 ## Repository Security
 

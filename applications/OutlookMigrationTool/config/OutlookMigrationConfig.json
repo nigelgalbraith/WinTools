@@ -1,0 +1,108 @@
+{
+    "window": {
+        "title": "Outlook Migration Tool (Untested)",
+        "width": 1400,
+        "height": 1000,
+        "minimum_width": 1100,
+        "minimum_height": 850,
+        "start_position": "CenterScreen",
+        "window_state": "Maximized"
+    },
+    "fonts": {
+        "family": "Segoe UI",
+        "normal_size": 10,
+        "heading_size": 12,
+        "heading_style": "Bold"
+    },
+    "colours": {
+        "background": "#F0F0F0",
+        "foreground": "#202020",
+        "list_background": "#FFFFFF",
+        "list_foreground": "#202020",
+        "button_background": "#E0E0E0",
+        "button_foreground": "#202020",
+        "success": "#008000",
+        "warning": "#B8860B",
+        "error": "#C00000"
+    },
+    "layout": {
+        "padding": 10,
+        "spacing": 4,
+        "button_padding": 6,
+        "button_height": 30,
+        "heading_height": 28,
+        "actions_height": 36,
+        "status_height": 26,
+        "source_width_percent": 50,
+        "destination_width_percent": 50,
+        "folder_height_percent": 55,
+        "log_height_percent": 45
+    },
+    "outlook": {
+        "com_object": "Outlook.Application",
+        "namespace": "MAPI",
+        "executable": "OUTLOOK.EXE",
+        "process_name": "OUTLOOK",
+        "registry_paths": [
+            "HKCU:\\Software\\Microsoft\\Office\\16.0\\Outlook\\Profiles",
+            "HKCU:\\Software\\Microsoft\\Office\\15.0\\Outlook\\Profiles",
+            "HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Windows Messaging Subsystem\\Profiles"
+        ],
+        "profile_management_arguments": "/manageprofiles",
+        "profile_switch_timeout_seconds": 120,
+        "shutdown_timeout_seconds": 60,
+        "poll_interval_ms": 500,
+        "mail_item_class": 43,
+        "mail_folder_item_type": 0,
+        "pst_store_type": 3,
+        "pst_extension": ".pst",
+        "message_id_property": "http://schemas.microsoft.com/mapi/proptag/0x1035001F",
+        "account_types": {
+            "exchange": 0,
+            "imap": 2,
+            "pop3": 1
+        },
+        "default_folders": {
+            "deleted_items": 3,
+            "outbox": 4,
+            "sent_items": 5,
+            "inbox": 6,
+            "calendar": 9,
+            "contacts": 10,
+            "journal": 11,
+            "notes": 12,
+            "tasks": 13,
+            "drafts": 16,
+            "junk": 23
+        }
+    },
+    "backup": {
+        "location": "%DESKTOP%\\OutlookBackup",
+        "working_location": "%LOCALAPPDATA%\\OutlookMigrationTool\\Working",
+        "backup_suffix": "_Backup",
+        "working_suffix": "_Working",
+        "hash_algorithm": "SHA256",
+        "buffer_size_bytes": 1048576,
+        "timestamp_format": "yyyyMMdd-HHmmss-fff"
+    },
+    "logging": {
+        "location": "%DESKTOP%\\OutlookMigrationLogs"
+    },
+    "migration": {
+        "skip_duplicates": true,
+        "preserve_folder_structure": true,
+        "date_range": "All emails",
+        "destination_account_types": [
+            "exchange",
+            "imap"
+        ],
+        "excluded_default_folders": [
+            "calendar",
+            "contacts",
+            "journal",
+            "notes",
+            "tasks",
+            "outbox"
+        ]
+    }
+}

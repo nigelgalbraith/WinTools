@@ -24,10 +24,13 @@ function Read-JsonFile {
     param(
         [string]$Path
     )
-    Assert-RegularFile -Path $Path
-    $content = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 -ErrorAction Stop
+    $path = Get-FullFileSystemPath -Path $Path
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf -ErrorAction Stop)) {
+        throw "Not a regular file: $path"
+    }
+    $content = Get-Content -LiteralPath $path -Raw -Encoding UTF8 -ErrorAction Stop
     if ([string]::IsNullOrWhiteSpace($content)) {
-        throw "JSON file is empty: $Path"
+        throw "JSON file is empty: $path"
     }
     return ConvertFrom-Json -InputObject $content -ErrorAction Stop
 }
