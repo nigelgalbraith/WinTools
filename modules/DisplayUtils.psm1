@@ -2,6 +2,13 @@
 #requires -Version 5.1
 
 # ==================================================
+# DISPLAY CONSTANTS
+# ==================================================
+
+$script:MAX_MENU_ROWS = 20
+
+
+# ==================================================
 # MENU DISPLAY FUNCTIONS
 # ==================================================
 
@@ -46,7 +53,7 @@ function Show-Menu {
         Write-Host ('{0}. {1}' -f $key, $Options[$key]) -ForegroundColor $color
         if ($Descriptions -and $Descriptions.Contains($key)) {
             $indent = ' ' * (([string]$key).Length + 2)
-            Write-Host ($indent + $Descriptions[$key]) -ForegroundColor $TextColor
+            Write-Host ($indent + $Descriptions[$key]) -ForegroundColor $color
         }
     }
     Write-Host ''
@@ -235,7 +242,6 @@ function Select-ToolTargets {
         [switch]$AutoSelectSingle
     )
     $options = [ordered]@{}
-    $colors = @{}
     for ($i = 0; $i -lt $Targets.Count; $i++) {
         $target = $Targets[$i]
         if ($null -eq $target) {
@@ -253,7 +259,6 @@ function Select-ToolTargets {
         }
         $key = [string]($i + 1)
         $options[$key] = [string]$display
-        $colors[$key] = 'White'
     }
     if ($AutoSelectSingle) {
         if ($Targets.Count -eq 0) {
@@ -267,17 +272,48 @@ function Select-ToolTargets {
     $allOption = $null
     if ($Targets.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace($AllLabel)) {
         $allOption = [string]($Targets.Count + 1)
-        $options[$allOption] = $AllLabel
-        $colors[$allOption] = 'Yellow'
     }
-    $options['0'] = 'Return to previous menu'
-    $colors['0'] = 'Red'
+    $pageCount = [Math]::Max(
+        1,
+        [int][Math]::Ceiling($Targets.Count / $script:MAX_MENU_ROWS)
+    )
+    $currentPage = 0
     while ($true) {
+        $pageOptions = [ordered]@{}
+        $pageColors = @{}
+        $startIndex = $currentPage * $script:MAX_MENU_ROWS
+        $endIndex = [Math]::Min(
+            ($startIndex + $script:MAX_MENU_ROWS),
+            $Targets.Count
+        )
+        for ($i = $startIndex; $i -lt $endIndex; $i++) {
+            $key = [string]($i + 1)
+            $pageOptions[$key] = $options[$key]
+            $pageColors[$key] = 'White'
+        }
+        if ($null -ne $allOption -and $currentPage -eq ($pageCount - 1)) {
+            $pageOptions[$allOption] = $AllLabel
+            $pageColors[$allOption] = 'Yellow'
+        }
+        if ($currentPage -gt 0) {
+            $pageOptions['P'] = 'Previous page'
+            $pageColors['P'] = 'Cyan'
+        }
+        if ($currentPage -lt ($pageCount - 1)) {
+            $pageOptions['N'] = 'Next page'
+            $pageColors['N'] = 'Cyan'
+        }
+        $pageOptions['0'] = 'Return to previous menu'
+        $pageColors['0'] = 'Red'
+        $pageTitle = $Title
+        if ($pageCount -gt 1) {
+            $pageTitle = "$Title - Page $($currentPage + 1) of $pageCount"
+        }
         Show-Menu `
-            -Title $Title `
+            -Title $pageTitle `
             -Width $Width `
-            -Options $options `
-            -Colors $colors
+            -Options $pageOptions `
+            -Colors $pageColors
         if ($Targets.Count -eq 0) {
             Write-Host 'No available targets found.' -ForegroundColor Yellow
         }
@@ -285,10 +321,18 @@ function Select-ToolTargets {
         if ($choice -eq '0') {
             return
         }
-        if ($null -ne $allOption -and $choice -eq $allOption) {
-            return $Targets
+        if ($choice -eq 'P' -and $currentPage -gt 0) {
+            $currentPage--
+            continue
         }
-        if ($options.Contains($choice)) {
+        if ($choice -eq 'N' -and $currentPage -lt ($pageCount - 1)) {
+            $currentPage++
+            continue
+        }
+        if ($pageOptions.Contains($choice)) {
+            if ($null -ne $allOption -and $choice -eq $allOption) {
+                return $Targets
+            }
             return $Targets[([int]$choice - 1)]
         }
         Write-Host 'Invalid selection.' -ForegroundColor Yellow
