@@ -4,6 +4,18 @@ Menu-driven PowerShell toolkit for Windows administration, maintenance and autom
 
 The toolkit uses a configuration-driven architecture with reusable execution steps, grouped pipelines, explicit result passing and shared utility modules.
 
+## Development and Testing Status
+
+> **Work in progress — not comprehensively tested.**
+>
+> This toolkit is under active development. Individual operations have been exercised, but comprehensive Windows PowerShell 5.1 runtime and end-to-end testing of the toolkit remains outstanding. Passing structural pipeline validation does not establish production readiness.
+>
+> The Outlook Migration Tool is experimental. End-to-end migration, recovery and server synchronisation remain unverified.
+
+Test administrative operations in a disposable Windows virtual machine or against non-production data before using them on client or production computers. Retain verified backups and independently check results before removing original data.
+
+The features described below represent the implementation, not a certification that every operation has passed runtime testing.
+
 ## Requirements
 
 - Windows 11.
@@ -14,6 +26,7 @@ The toolkit uses a configuration-driven architecture with reusable execution ste
 - PrintBRM for printer configuration backup and restoration.
 - WinGet for application search, download and installation.
 - Classic Outlook for Windows for the Outlook Migration Tool (New Outlook is not supported).
+- Access to the Windows AppX inventory and MDM WMI Bridge Provider for Application Update Management.
 
 Run the toolkit from a trusted local repository.
 
@@ -153,6 +166,43 @@ Application installation can be disabled through configuration without disabling
 
 Silent installation is configurable and depends on installer support.
 
+### Application Update Management
+
+- View installed AppX/MSIX applications.
+- View the current application-specific automatic update policy.
+- Select individual eligible applications or all eligible applications.
+- Display the current update status in enable and disable selection menus.
+- Disable automatic Microsoft Store updates for selected applications.
+- Remove application-specific update restrictions.
+- Avoid rewriting policies that already match the requested setting.
+- Retrieve policies again after changes and display verification results.
+
+The tool discovers installed main application packages locally using Get-AppxPackage and matches package family names against Microsoft Store policy instances exposed by the Windows MDM WMI Bridge Provider. Framework and resource packages are excluded from selection. Applications without a matching Store policy are not presented as eligible targets.
+
+The DoNotUpdate setting is managed through Get-CimInstance and Set-CimInstance.
+
+| Policy value | Displayed status | Meaning |
+|---|---|---|
+| 0 | Enabled | Application-specific automatic update restriction is not set |
+| 1 | Disabled | Application-specific automatic Store update restriction is set |
+| Other or unavailable | Unknown | Policy cannot be interpreted |
+
+Enabled does not establish that global Store update settings or other policies allow updates. Disabled refers to automatic Store updates, not a guarantee against every means of installing a newer version.
+
+| Result | Meaning |
+|---|---|
+| Verified | Requested policy value was read back successfully after a submitted change |
+| AlreadyConfigured | Existing policy matched the requested value and was verified without rewriting it |
+| Failed | Policy modification or verification failed |
+
+The ALL option applies to every eligible application across all selection pages. Both update actions require confirmation. Blocking updates can also prevent application security fixes.
+
+ApplicationUpdatesConfig.json contains the menu width. Update policies are maintained by Windows rather than a separate application list. No standalone GUI, background monitoring service or scheduled task is required by this implementation.
+
+The native DoNotUpdate mechanism was exercised directly on a Windows machine using Microsoft Photos. Complete pipeline testing, persistence after restart and actual prevention of a subsequent Store update remain to be verified.
+
+WinGet pins, independent desktop application updaters, application package backups and version restoration are outside the current implementation.
+
 ### File Management
 
 Provides a separate menu-driven utility for filesystem operations defined by FileManagementConstants.psd1.
@@ -162,6 +212,8 @@ Provides a separate menu-driven utility for filesystem operations defined by Fil
 Provides menu access to the standalone Outlook Migration Tool through EmailManagementConstants.psd1.
 
 The migration application runs in its own Windows PowerShell process and manages its own configuration, graphical interface and utility modules.
+
+**Experimental — not fully tested.** The availability of the migration menu does not establish that email migration, backup recovery or server synchronisation works reliably in production. See Outlook Migration Tool and the runtime testing requirements below.
 
 ### Function Analysis
 
@@ -261,7 +313,11 @@ The applications directory includes:
 
 Standalone application configuration and execution are managed within their respective application directories.
 
-### Outlook Migration Tool (Untested)
+### Outlook Migration Tool (Experimental / Not Fully Tested)
+
+> **Do not use for production email migration until the migration and recovery workflow has been validated using disposable PST files and a test mailbox.**
+>
+> The feature list describes the implementation, not confirmed end-to-end migration results. Retain the original PST, a separate verified backup and the original Outlook profile until destination mailbox contents and server synchronisation have been checked independently.
 
 Graphical email migration utility for copying messages from an Outlook PST into a configured IMAP or Exchange mailbox, including Microsoft 365.
 
@@ -293,7 +349,7 @@ The application migrates email only. Contacts, calendars, tasks and other non-ma
 
 Outlook handles server synchronisation. Local copy verification does not establish that all messages have reached the server. Check destination webmail before retiring the original profile or deleting retained files. New Outlook may be used after successful server synchronisation.
 
-The application has undergone static review only. Windows PowerShell 5.1 and Classic Outlook runtime testing remain outstanding. Use disposable test data and a test mailbox before production use.
+The complete application has not been verified through end-to-end Windows PowerShell 5.1 and Classic Outlook runtime testing. Use disposable test data and a test mailbox before production use. Do not treat a successful local copy or backup check as proof of successful server-side migration.
 
 Application structure:
 
@@ -307,8 +363,10 @@ applications/OutlookMigrationTool/
     ├── FileUtils.psm1
     ├── GuiUtils.psm1
     ├── LoggingUtils.psm1
+    ├── ManifestUtils.psm1
     ├── MigrationUtils.psm1
     ├── OutlookUtils.psm1
+    ├── RecoveryUtils.psm1
     └── TreeUtils.psm1
 ```
 
@@ -325,6 +383,16 @@ Option `0` in a grouped submenu returns to the previous menu.
 Option `0` in the main menu exits the toolkit.
 
 Tools supporting target selection may provide individual selections and an All option.
+
+Target selection menus and pipeline Table and List output support pagination using the shared module-level MAX_MENU_ROWS value in DisplayUtils.psm1 (default: 20 records).
+
+- `N` - Next page, when available.
+- `P` - Previous page, when available.
+- `0` - Cancel target selection or finish viewing paginated output.
+
+Target numbers continue across pages. The ALL option appears as the final numbered selection and includes targets on every page. Short selections and formatted outputs do not require page navigation.
+
+The page limit applies to records, not physical console lines. List records and wrapped output can occupy multiple lines. Finishing a paginated table or list returns control to the pipeline; it does not cancel subsequent steps.
 
 Cancelling target selection prevents the associated operation from executing.
 
@@ -346,6 +414,7 @@ WinPowershellTools/
 │   ├── GenerateSoftwareListHTML/
 │   └── OutlookMigrationTool/
 ├── config/
+│   ├── ApplicationUpdatesConfig.json
 │   ├── DownloadsConfig.json
 │   ├── EmailManagementConfig.json
 │   ├── FileManagementConfig.json
@@ -355,6 +424,7 @@ WinPowershellTools/
 │   ├── TestsConfig.json
 │   └── WindowsUpdatesConfig.json
 ├── constants/
+│   ├── ApplicationUpdatesConstants.psd1
 │   ├── DownloadsConstants.psd1
 │   ├── EmailManagementConstants.psd1
 │   ├── FileManagementConstants.psd1
@@ -364,6 +434,7 @@ WinPowershellTools/
 │   ├── TestsConstants.psd1
 │   └── WindowsUpdatesConstants.psd1
 ├── doc/
+│   ├── ApplicationUpdatesDoc.json
 │   ├── DownloadsDoc.json
 │   ├── EmailManagementDoc.json
 │   ├── FileManagementDoc.json
@@ -373,6 +444,7 @@ WinPowershellTools/
 │   ├── TestsDoc.json
 │   └── WindowsUpdatesDoc.json
 └── modules/
+    ├── ApplicationUpdatesUtils.psm1
     ├── DisplayUtils.psm1
     ├── DownloadsUtils.psm1
     ├── FileUtils.psm1
@@ -500,6 +572,14 @@ Application Downloads provides:
 | install | Enables application installation |
 | silent_install | Enables silent installation where supported |
 
+Application Update Management provides:
+
+| Field | Description |
+|---|---|
+| menu_width | Console menu width, integer 40 to 160 (default 100) |
+
+Application update policy values are retrieved from Windows and are not stored in the JSON configuration.
+
 Function Analysis provides:
 
 | Field | Description |
@@ -609,6 +689,8 @@ Supported output modes:
 - Table
 - Discard
 - Store
+
+Table and List output are collected and presented through Show-PagedOutput in DisplayUtils.psm1. The shared MAX_MENU_ROWS limit controls records per page. Host, Store and Discard handling are unchanged; direct host output is not automatically paginated.
 
 ### Configuration References
 
@@ -767,6 +849,8 @@ Target selection supports:
 The loader coordinates initial target selection using shared display functions.
 
 The existing AllLabel field enables selection of all available targets without requiring a separate menu action or execution pipeline.
+
+Select-ToolTargets paginates long selections using MAX_MENU_ROWS while preserving the existing target objects and return conventions. The display property may contain additional information such as an application's current update status. Selection returns the original target, not its display string.
 
 Additional target preparation functions are unnecessary when existing commands can provide the required targets directly.
 
@@ -1500,9 +1584,14 @@ Runtime testing should include:
 - Failed print queue restoration and recovery.
 - Error handling.
 - Application search, download and installation.
+- Application update policy discovery, status display, individual and ALL selection, enable and disable operations, unchanged policy handling, failure handling and read-back verification.
+- Application update policy persistence after restart and actual automatic Store update behaviour.
+- Target selection and Table and List pagination, including empty, single-page and multi-page results, boundary navigation, ALL selection and cancellation.
 - Function analysis and documentation extraction.
 
 ### Outlook Migration Runtime Testing
+
+**End-to-end testing remains outstanding.** The migration functionality must not be regarded as production-ready based on source inspection or pipeline validation.
 
 Test the standalone application separately from structural pipeline validation using Classic Outlook, a disposable source PST and a configured test IMAP or Exchange mailbox in a separate profile.
 
@@ -1510,7 +1599,11 @@ Verify profile discovery, folder selection, date filtering, backup integrity, wo
 
 ## Limitations
 
-- Windows PowerShell 5.1 runtime testing is required.
+- Comprehensive Windows PowerShell 5.1 runtime testing is outstanding; individual source reviews and operation checks are not evidence of complete toolkit reliability.
+- Application Update Management currently controls automatic Microsoft Store updates only for eligible installed packages with a matching policy.
+- A verified DoNotUpdate value does not confirm that Windows will honour that value indefinitely or prevent every kind of update.
+- WinGet and independent application updaters are not controlled by Application Update Management.
+- Pagination limits records rather than physical console lines and applies only to target selections and pipeline Table and List output.
 - Outlook Migration Tool requires Classic Outlook for Windows and separate source and destination profiles.
 - Outlook Migration Tool runtime compatibility and migration results remain unverified.
 - Outlook Migration Tool does not verify server-side synchronisation or provide automatic migration rollback.
