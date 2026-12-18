@@ -12,7 +12,8 @@ function Get-ApplicationUpdateTargets {
         [object[]]$Applications,
         [Parameter(Mandatory)]
         [AllowEmptyCollection()]
-        [object[]]$Policies
+        [object[]]$Policies,
+        [switch]$IncludeSelectionLabel
     )
     $storePolicies = @{}
     foreach ($policy in $Policies) {
@@ -53,12 +54,16 @@ function Get-ApplicationUpdateTargets {
             1 { 'Disabled' }
             default { 'Unknown' }
         }
-        [PSCustomObject]@{
+        $target = [ordered]@{
             Name              = $application.Name
             Version           = $versions -join ', '
             UpdateStatus      = $status
             PackageFamilyName = $packageFamilyName
         }
+        if ($IncludeSelectionLabel) {
+            $target['DisplayName'] = '{0} [Updates: {1}]' -f $application.Name, $status
+        }
+        [PSCustomObject]$target
     }
     $targets | Sort-Object Name
 }
@@ -166,14 +171,13 @@ function Get-ApplicationUpdateResults {
         elseif ($actualValue -ne $requestedValue) {
             $message = 'Verification failed: policy value does not match.'
         }
+        elseif ($operation.Result -eq 'Unchanged') {
+            $result = 'AlreadyConfigured'
+            $message = 'Existing policy verified. No change required.'
+        }
         else {
             $result = 'Verified'
-            $message = if ($operation.Result -eq 'Unchanged') {
-                'Existing policy verified.'
-            }
-            else {
-                'Policy change verified.'
-            }
+            $message = 'Policy change verified.'
         }
         $requestedStatus = if ($requestedValue -eq 1) {
             'Disabled'

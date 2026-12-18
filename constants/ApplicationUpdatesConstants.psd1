@@ -91,9 +91,10 @@
                 'Args' = @{
                     'Applications' = '@config.InstalledApplications'
                     'Policies' = '@config.UpdatePolicies'
+                    'IncludeSelectionLabel' = $true
                 }
                 'ConfigKey' = 'SelectedApplications'
-                'DisplayProperty' = 'Name'
+                'DisplayProperty' = 'DisplayName'
                 'AllLabel' = 'ALL applications'
             }
         }
@@ -109,9 +110,10 @@
                 'Args' = @{
                     'Applications' = '@config.InstalledApplications'
                     'Policies' = '@config.UpdatePolicies'
+                    'IncludeSelectionLabel' = $true
                 }
                 'ConfigKey' = 'SelectedApplications'
-                'DisplayProperty' = 'Name'
+                'DisplayProperty' = 'DisplayName'
                 'AllLabel' = 'ALL applications'
             }
         }
