@@ -1,9 +1,10 @@
-
 {
     "general": {
         "menu_width": 60,
         "constants_modules": [
+            "ApplicationUpdatesConstants.psd1",
             "DownloadsConstants.psd1",
+            "EmailManagementConstants.psd1",
             "FileManagementConstants.psd1",
             "PrintersConstants.psd1",
             "SecurityConstants.psd1",
