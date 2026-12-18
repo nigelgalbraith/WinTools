@@ -53,7 +53,7 @@ function Show-Menu {
         Write-Host ('{0}. {1}' -f $key, $Options[$key]) -ForegroundColor $color
         if ($Descriptions -and $Descriptions.Contains($key)) {
             $indent = ' ' * (([string]$key).Length + 2)
-            Write-Host ($indent + $Descriptions[$key]) -ForegroundColor $color
+            Write-Host ($indent + $Descriptions[$key]) -ForegroundColor $TextColor
         }
     }
     Write-Host ''
@@ -340,6 +340,70 @@ function Select-ToolTargets {
     }
 }
 
+# ==================================================
+# PAGED OUTPUT FUNCTIONS
+# ==================================================
+
+function Show-PagedOutput {
+    param(
+        [AllowEmptyCollection()]
+        [object[]]$Items,
+        [ValidateSet('Table', 'List')]
+        [string]$Format = 'Table'
+    )
+    if ($Items.Count -eq 0) {
+        return
+    }
+    $pageCount = [int][Math]::Ceiling(
+        $Items.Count / $script:MAX_MENU_ROWS
+    )
+    $currentPage = 0
+    while ($true) {
+        $startIndex = $currentPage * $script:MAX_MENU_ROWS
+        $endIndex = [Math]::Min(
+            ($startIndex + $script:MAX_MENU_ROWS - 1),
+            ($Items.Count - 1)
+        )
+        $pageItems = @($Items[$startIndex..$endIndex])
+        if ($pageCount -gt 1) {
+            Clear-Host
+            Write-Host "Page $($currentPage + 1) of $pageCount" -ForegroundColor Cyan
+            Write-Host ''
+        }
+        switch ($Format) {
+            'Table' {
+                $pageItems | Format-Table -AutoSize | Out-Host
+            }
+            'List' {
+                $pageItems | Format-List | Out-Host
+            }
+        }
+        if ($pageCount -eq 1) {
+            return
+        }
+        if ($currentPage -gt 0) {
+            Write-Host 'P. Previous page' -ForegroundColor Cyan
+        }
+        if ($currentPage -lt ($pageCount - 1)) {
+            Write-Host 'N. Next page' -ForegroundColor Cyan
+        }
+        Write-Host '0. Finish viewing' -ForegroundColor Red
+        $choice = ([string](Read-Host 'Select an option')).Trim()
+        if ($choice -eq '0') {
+            return
+        }
+        if ($choice -eq 'P' -and $currentPage -gt 0) {
+            $currentPage--
+            continue
+        }
+        if ($choice -eq 'N' -and $currentPage -lt ($pageCount - 1)) {
+            $currentPage++
+            continue
+        }
+        Write-Host 'Invalid selection.' -ForegroundColor Yellow
+        Start-Sleep -Seconds 2
+    }
+}
 
 # ==================================================
 # MODULE EXPORTS
@@ -351,4 +415,5 @@ Export-ModuleMember -Function @(
     'Confirm-Operation'
     'Select-Item'
     'Select-ToolTargets'
+    'Show-PagedOutput'
 )

@@ -667,10 +667,12 @@ function Invoke-ToolPipeline {
                     }
                 }
                 'List' {
-                    & $command @arguments | Format-List | Out-Host
+                    $items = @(& $command @arguments)
+                    Show-PagedOutput -Items $items -Format 'List'
                 }
                 'Table' {
-                    & $command @arguments | Format-Table -AutoSize | Out-Host
+                    $items = @(& $command @arguments)
+                    Show-PagedOutput -Items $items -Format 'Table'
                 }
                 'Discard' {
                     & $command @arguments | Out-Null
