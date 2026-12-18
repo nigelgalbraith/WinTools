@@ -1,10 +1,10 @@
 {
     "window": {
         "title": "Outlook Migration Tool (Untested)",
-        "width": 1400,
-        "height": 1000,
-        "minimum_width": 1100,
-        "minimum_height": 850,
+        "width": 1200,
+        "height": 850,
+        "minimum_width": 1000,
+        "minimum_height": 700,
         "start_position": "CenterScreen",
         "window_state": "Maximized"
     },
@@ -33,10 +33,46 @@
         "heading_height": 28,
         "actions_height": 36,
         "status_height": 26,
+        "navigation_height": 48,
+        "wizard_heading_height": 60,
         "source_width_percent": 50,
         "destination_width_percent": 50,
         "folder_height_percent": 55,
         "log_height_percent": 45
+    },
+    "wizard": {
+        "steps": [
+            {
+                "id": "source",
+                "title": "Source Outlook Data",
+                "description": "Select the source Outlook profile and PST data file."
+            },
+            {
+                "id": "destination",
+                "title": "Destination Mailbox",
+                "description": "Select or create the destination Outlook profile and email account."
+            },
+            {
+                "id": "options",
+                "title": "Migration Options",
+                "description": "Select email folders, date ranges and reconciliation options."
+            },
+            {
+                "id": "analysis",
+                "title": "Migration Analysis",
+                "description": "Analyse source and destination emails and review the proposed migration plan."
+            },
+            {
+                "id": "migration",
+                "title": "Email Migration",
+                "description": "Create verified backups and execute the confirmed migration plan."
+            },
+            {
+                "id": "results",
+                "title": "Migration Results",
+                "description": "Review migration results, verification and recovery information."
+            }
+        ]
     },
     "outlook": {
         "com_object": "Outlook.Application",
@@ -81,6 +117,8 @@
         "working_location": "%LOCALAPPDATA%\\OutlookMigrationTool\\Working",
         "backup_suffix": "_Backup",
         "working_suffix": "_Working",
+        "source_filename": "Source_Backup.pst",
+        "destination_filename": "Destination_Backup.pst",
         "hash_algorithm": "SHA256",
         "buffer_size_bytes": 1048576,
         "timestamp_format": "yyyyMMdd-HHmmss-fff"
@@ -89,9 +127,17 @@
         "location": "%DESKTOP%\\OutlookMigrationLogs"
     },
     "migration": {
+        "allow_same_profile": true,
         "skip_duplicates": true,
         "preserve_folder_structure": true,
         "date_range": "All emails",
+        "date_ranges": [
+            "All emails",
+            "Last 12 months",
+            "Last 2 years",
+            "Last 5 years",
+            "Custom range"
+        ],
         "destination_account_types": [
             "exchange",
             "imap"
@@ -104,5 +150,39 @@
             "tasks",
             "outbox"
         ]
+    },
+    "reconciliation": {
+        "compare_all_source_mail_folders": true,
+        "compare_all_source_dates": true,
+        "move_existing_matches": false,
+        "archive_unmatched": false,
+        "archive_folder": "Migration Archive",
+        "archive_cutoff_date": null,
+        "archive_default_folders": [
+            "inbox",
+            "sent_items"
+        ],
+        "protected_default_folders": [
+            "drafts",
+            "deleted_items",
+            "junk",
+            "outbox",
+            "calendar",
+            "contacts",
+            "journal",
+            "notes",
+            "tasks"
+        ]
+    },
+    "manifest": {
+        "schema_version": 1,
+        "location": "%LOCALAPPDATA%\\OutlookMigrationTool\\Migrations",
+        "migration_id_format": "yyyyMMdd-HHmmss-fff",
+        "manifest_filename": "MigrationManifest.json",
+        "plan_filename": "MigrationPlan.json",
+        "journal_filename": "MigrationJournal.jsonl",
+        "results_filename": "MigrationResults.json",
+        "recovery_filename": "RecoveryResults.json",
+        "log_filename": "Migration.log"
     }
 }
