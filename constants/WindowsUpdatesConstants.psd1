@@ -1,4 +1,3 @@
-
 @{
 
     # ==================================================
@@ -6,7 +5,7 @@
     # ==================================================
 
     'TOOL_TYPE' = 'WINDOWS UPDATE CONFIGURATION'
-    'DESCRIPTION' = 'Manage Windows Update settings, automatic updates, services and configuration backups.'
+    'DESCRIPTION' = 'Manage Windows Update settings, Microsoft Store updates, services and configuration backups.'
     'CONFIG_PATH' = 'config/WindowsUpdatesConfig.json'
     'CONFIG_DOC' = 'doc/WindowsUpdatesDoc.json'
     'REQUIRES_ADMIN' = $true
@@ -51,6 +50,11 @@
             'Pattern' = '^[yMdHhmsfF_-]+$'
             'Target' = 'TimestampFormat'
         }
+        'store_pause_date' = @{
+            'Type' = 'String'
+            'Pattern' = '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9][+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)$'
+            'Target' = 'StorePauseDate'
+        }
     }
 
 
@@ -79,6 +83,11 @@
         'ServiceRegistry' = 'HKLM:\SYSTEM\CurrentControlSet\Services\wuauserv'
         'ServiceControl' = '%SystemRoot%\System32\sc.exe'
         'ManualMode' = 'demand'
+        'StoreDownloadPath' = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsStore\WindowsUpdate'
+        'StoreStatePath' = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\InstallService\State'
+        'StorePausedMode' = 2
+        'StoreEnabledMode' = 4
+        'StoreStatus' = $null
         'UXPath' = 'HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
         'AUPath' = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
         'WindowsVersion' = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
@@ -252,7 +261,7 @@
         }
 
         # --------------------------------------------------
-        # UPDATE CONFIGURATION ACTIONS
+        # PAUSE UPDATE ACTIONS
         # --------------------------------------------------
 
         '12' = @{
@@ -264,7 +273,7 @@
         }
 
         # --------------------------------------------------
-        # SERVICE ACTIONS
+        # SERVICE MANAGEMENT ACTIONS
         # --------------------------------------------------
 
         '13' = @{
@@ -351,6 +360,32 @@
         }
 
         # --------------------------------------------------
+        # MICROSOFT STORE UPDATE ACTIONS
+        # --------------------------------------------------
+
+        '21' = @{
+            'Name' = 'View Microsoft Store update settings'
+            'Group' = 'MICROSOFT STORE'
+            'Color' = 'White'
+            'Confirm' = $null
+            'ExecuteState' = 'STORE_STATUS'
+        }
+        '22' = @{
+            'Name' = 'Pause Microsoft Store automatic updates'
+            'Group' = 'MICROSOFT STORE'
+            'Color' = 'Yellow'
+            'Confirm' = 'Pause automatic Store updates including security fixes until the configured date? Close Store and finish downloads first. This temporarily stops InstallService.'
+            'ExecuteState' = 'STORE_PAUSE'
+        }
+        '23' = @{
+            'Name' = 'Resume Microsoft Store automatic updates'
+            'Group' = 'MICROSOFT STORE'
+            'Color' = 'Green'
+            'Confirm' = 'Enable automatic Store updates and clear the pause date? Close Store and finish downloads first. This temporarily stops InstallService.'
+            'ExecuteState' = 'STORE_RESUME'
+        }
+
+        # --------------------------------------------------
         # NAVIGATION ACTIONS
         # --------------------------------------------------
 
@@ -416,7 +451,7 @@
         }
 
         # --------------------------------------------------
-        # UPDATE CONFIGURATION STEPS
+        # AUTOMATIC UPDATE CONFIGURATION STEPS
         # --------------------------------------------------
 
         'ENABLE_AUTOMATIC_UPDATES' = @{
@@ -448,7 +483,7 @@
         }
 
         # --------------------------------------------------
-        # SERVICE STEPS
+        # SERVICE MANAGEMENT STEPS
         # --------------------------------------------------
 
         'ENABLE_UPDATE_SERVICE' = @{
@@ -475,6 +510,104 @@
                 'Timeout' = '@config.ServiceTimeout'
             }
             'Output' = 'Host'
+        }
+
+        # --------------------------------------------------
+        # MICROSOFT STORE STATUS STEPS
+        # --------------------------------------------------
+
+        'GET_STORE_STATUS' = @{
+            'Command' = 'Get-StoreUpdateStatus'
+            'Args' = @{
+                'Config' = '@config'
+            }
+            'Output' = 'Store'
+            'Result' = 'StoreStatus'
+        }
+        'SHOW_STORE_VALUES' = @{
+            'Command' = 'Write-Output'
+            'Args' = @{
+                'InputObject' = '@config.StoreStatus'
+            }
+            'Output' = 'List'
+        }
+
+        # --------------------------------------------------
+        # MICROSOFT STORE REGISTRY STEPS
+        # --------------------------------------------------
+
+        'SET_STORE_PAUSE_DATE' = @{
+            'Command' = 'Set-RegistryValue'
+            'Args' = @{
+                'Path' = '@config.StoreStatePath'
+                'Name' = 'AutoUpdatePauseEndTime'
+                'Value' = '@config.StorePauseDate'
+                'Type' = 'String'
+            }
+            'Output' = 'Discard'
+        }
+        'PAUSE_STORE_DOWNLOADS' = @{
+            'Command' = 'Set-RegistryValue'
+            'Args' = @{
+                'Path' = '@config.StoreDownloadPath'
+                'Name' = 'AutoDownload'
+                'Value' = '@config.StorePausedMode'
+                'Type' = 'DWord'
+            }
+            'Output' = 'Discard'
+        }
+        'RESUME_STORE_DOWNLOADS' = @{
+            'Command' = 'Set-RegistryValue'
+            'Args' = @{
+                'Path' = '@config.StoreDownloadPath'
+                'Name' = 'AutoDownload'
+                'Value' = '@config.StoreEnabledMode'
+                'Type' = 'DWord'
+            }
+            'Output' = 'Discard'
+        }
+        'CLEAR_STORE_PAUSE_DATE' = @{
+            'Command' = 'Remove-RegistryProperties'
+            'Args' = @{
+                'Path' = '@config.StoreStatePath'
+                'Properties' = 'AutoUpdatePauseEndTime'
+            }
+            'Output' = 'Discard'
+        }
+
+        # --------------------------------------------------
+        # MICROSOFT STORE SERVICE STEPS
+        # --------------------------------------------------
+
+        'STOP_STORE_INSTALL_SERVICE' = @{
+            'Command' = 'Stop-Service'
+            'Args' = @{
+                'Name' = 'InstallService'
+                'ErrorAction' = 'Stop'
+            }
+            'Output' = 'Discard'
+        }
+
+        # --------------------------------------------------
+        # MICROSOFT STORE VERIFICATION STEPS
+        # --------------------------------------------------
+
+        'VERIFY_STORE_PAUSE' = @{
+            'Command' = 'Assert-StoreUpdateStatus'
+            'Args' = @{
+                'Status' = '@config.StoreStatus'
+                'ExpectedMode' = '@config.StorePausedMode'
+                'ExpectedEnd' = '@config.StorePauseDate'
+            }
+            'Output' = 'Discard'
+        }
+        'VERIFY_STORE_RESUME' = @{
+            'Command' = 'Assert-StoreUpdateStatus'
+            'Args' = @{
+                'Status' = '@config.StoreStatus'
+                'ExpectedMode' = '@config.StoreEnabledMode'
+            }
+            'Output' = 'Discard'
         }
 
         # --------------------------------------------------
@@ -589,7 +722,7 @@
         }
 
         # --------------------------------------------------
-        # SYSTEM SETTINGS STEPS
+        # INFORMATION AND SETTINGS STEPS
         # --------------------------------------------------
 
         'SHOW_PAUSE_INSTRUCTIONS' = @{
@@ -623,11 +756,6 @@
             }
             'Output' = 'Host'
         }
-
-        # --------------------------------------------------
-        # FILE MANAGEMENT STEPS
-        # --------------------------------------------------
-
         'OPEN_BACKUP_FOLDER' = @{
             'Command' = 'Invoke-Item'
             'Args' = @{
@@ -750,7 +878,7 @@
         )
 
         # --------------------------------------------------
-        # SERVICE PIPELINES
+        # SERVICE MANAGEMENT PIPELINES
         # --------------------------------------------------
 
         'START_SERVICE' = @(
@@ -771,6 +899,31 @@
             'STOP_UPDATE_SERVICE'
             'START_UPDATE_SERVICE'
             'SHOW_SERVICE'
+        )
+
+        # --------------------------------------------------
+        # MICROSOFT STORE UPDATE PIPELINES
+        # --------------------------------------------------
+
+        'STORE_STATUS' = @(
+            'GET_STORE_STATUS'
+            'SHOW_STORE_VALUES'
+        )
+        'STORE_PAUSE' = @(
+            'SET_STORE_PAUSE_DATE'
+            'PAUSE_STORE_DOWNLOADS'
+            'STOP_STORE_INSTALL_SERVICE'
+            'GET_STORE_STATUS'
+            'VERIFY_STORE_PAUSE'
+            'SHOW_STORE_VALUES'
+        )
+        'STORE_RESUME' = @(
+            'RESUME_STORE_DOWNLOADS'
+            'CLEAR_STORE_PAUSE_DATE'
+            'STOP_STORE_INSTALL_SERVICE'
+            'GET_STORE_STATUS'
+            'VERIFY_STORE_RESUME'
+            'SHOW_STORE_VALUES'
         )
 
         # --------------------------------------------------
@@ -800,7 +953,7 @@
         )
 
         # --------------------------------------------------
-        # SYSTEM SETTINGS PIPELINES
+        # SETTINGS AND GENERAL OPERATION PIPELINES
         # --------------------------------------------------
 
         'PAUSE' = @(
@@ -815,11 +968,6 @@
         'SETTINGS' = @(
             'OPEN_UPDATE_SETTINGS'
         )
-
-        # --------------------------------------------------
-        # FILE MANAGEMENT PIPELINES
-        # --------------------------------------------------
-
         'FOLDER' = @(
             'OPEN_BACKUP_FOLDER'
         )

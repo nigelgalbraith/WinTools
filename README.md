@@ -26,7 +26,7 @@ The features described below represent the implementation, not a certification t
 - PrintBRM for printer configuration backup and restoration.
 - WinGet for application search, download and installation.
 - Classic Outlook for Windows for the Outlook Migration Tool (New Outlook is not supported).
-- Access to the Windows AppX inventory and MDM WMI Bridge Provider for Application Update Management.
+- Microsoft Store and the Microsoft Store Install Service for Store update controls.
 
 Run the toolkit from a trusted local repository.
 
@@ -143,6 +143,20 @@ Install Windows security updates regularly.
 
 Service timeouts, backup filename prefixes and timestamp formats are configurable.
 
+#### Microsoft Store automatic updates
+
+Open **Windows Update Configuration → Microsoft Store**. The pause applies to automatic updates across Store apps. Windows operating system updates have separate controls.
+
+| Menu | Action | What it does |
+|---|---|---|
+| 1 | View Microsoft Store update settings | Shows the configured expiry and the current registry values. |
+| 2 | Pause Microsoft Store automatic updates | Writes the configured expiry to `AutoUpdatePauseEndTime` and sets `AutoDownload` to `2`. |
+| 3 | Resume Microsoft Store automatic updates | Sets `AutoDownload` to `4` and removes `AutoUpdatePauseEndTime`. |
+
+Finish any active downloads and close Microsoft Store before using **2** or **3**. Both actions stop `InstallService` temporarily and verify the registry values. Reopen Microsoft Store and check **Profile → Store Settings → App updates** to see the date the Store recognises.
+
+An extended pause is experimental and can delay security fixes. Review app updates manually while the pause is active. To check background behaviour, compare an app's installed version before and after a scheduled scan. A manual update request tests a different action.
+
 ### Application Downloads and Installation
 
 - Generate software lists from WinGet.
@@ -165,43 +179,6 @@ Blank lines, duplicate entries and lines beginning with `#` are ignored.
 Application installation can be disabled through configuration without disabling search or download operations.
 
 Silent installation is configurable and depends on installer support.
-
-### Application Update Management
-
-- View installed AppX/MSIX applications.
-- View the current application-specific automatic update policy.
-- Select individual eligible applications or all eligible applications.
-- Display the current update status in enable and disable selection menus.
-- Disable automatic Microsoft Store updates for selected applications.
-- Remove application-specific update restrictions.
-- Avoid rewriting policies that already match the requested setting.
-- Retrieve policies again after changes and display verification results.
-
-The tool discovers installed main application packages locally using Get-AppxPackage and matches package family names against Microsoft Store policy instances exposed by the Windows MDM WMI Bridge Provider. Framework and resource packages are excluded from selection. Applications without a matching Store policy are not presented as eligible targets.
-
-The DoNotUpdate setting is managed through Get-CimInstance and Set-CimInstance.
-
-| Policy value | Displayed status | Meaning |
-|---|---|---|
-| 0 | Enabled | Application-specific automatic update restriction is not set |
-| 1 | Disabled | Application-specific automatic Store update restriction is set |
-| Other or unavailable | Unknown | Policy cannot be interpreted |
-
-Enabled does not establish that global Store update settings or other policies allow updates. Disabled refers to automatic Store updates, not a guarantee against every means of installing a newer version.
-
-| Result | Meaning |
-|---|---|
-| Verified | Requested policy value was read back successfully after a submitted change |
-| AlreadyConfigured | Existing policy matched the requested value and was verified without rewriting it |
-| Failed | Policy modification or verification failed |
-
-The ALL option applies to every eligible application across all selection pages. Both update actions require confirmation. Blocking updates can also prevent application security fixes.
-
-ApplicationUpdatesConfig.json contains the menu width. Update policies are maintained by Windows rather than a separate application list. No standalone GUI, background monitoring service or scheduled task is required by this implementation.
-
-The native DoNotUpdate mechanism was exercised directly on a Windows machine using Microsoft Photos. Complete pipeline testing, persistence after restart and actual prevention of a subsequent Store update remain to be verified.
-
-WinGet pins, independent desktop application updaters, application package backups and version restoration are outside the current implementation.
 
 ### File Management
 
@@ -414,7 +391,6 @@ WinPowershellTools/
 │   ├── GenerateSoftwareListHTML/
 │   └── OutlookMigrationTool/
 ├── config/
-│   ├── ApplicationUpdatesConfig.json
 │   ├── DownloadsConfig.json
 │   ├── EmailManagementConfig.json
 │   ├── FileManagementConfig.json
@@ -424,7 +400,6 @@ WinPowershellTools/
 │   ├── TestsConfig.json
 │   └── WindowsUpdatesConfig.json
 ├── constants/
-│   ├── ApplicationUpdatesConstants.psd1
 │   ├── DownloadsConstants.psd1
 │   ├── EmailManagementConstants.psd1
 │   ├── FileManagementConstants.psd1
@@ -434,7 +409,6 @@ WinPowershellTools/
 │   ├── TestsConstants.psd1
 │   └── WindowsUpdatesConstants.psd1
 ├── doc/
-│   ├── ApplicationUpdatesDoc.json
 │   ├── DownloadsDoc.json
 │   ├── EmailManagementDoc.json
 │   ├── FileManagementDoc.json
@@ -444,7 +418,6 @@ WinPowershellTools/
 │   ├── TestsDoc.json
 │   └── WindowsUpdatesDoc.json
 └── modules/
-    ├── ApplicationUpdatesUtils.psm1
     ├── DisplayUtils.psm1
     ├── DownloadsUtils.psm1
     ├── FileUtils.psm1
@@ -549,6 +522,14 @@ Printer Management and Windows Updates also provide:
 |---|---|
 | service_timeout | Service operation timeout in seconds, integer 1 to 300 |
 
+Windows Updates also reads the following setting from `config/WindowsUpdatesConfig.json`.
+
+| Field | Description |
+|---|---|
+| `general.store_pause_date` | Future expiry timestamp with a numeric UTC offset, for example `2050-01-01T00:00:00+13:00`. |
+
+Use the offset for the intended expiry date. The pipeline writes the timestamp exactly as supplied. The format check does not verify calendar validity or whether the date is in the future. After editing the file, reopen the tool and apply the pause again.
+
 Printer Management also provides:
 
 | Field | Description |
@@ -571,14 +552,6 @@ Application Downloads provides:
 | software_list_location | Directory containing software lists |
 | install | Enables application installation |
 | silent_install | Enables silent installation where supported |
-
-Application Update Management provides:
-
-| Field | Description |
-|---|---|
-| menu_width | Console menu width, integer 40 to 160 (default 100) |
-
-Application update policy values are retrieved from Windows and are not stored in the JSON configuration.
 
 Function Analysis provides:
 
@@ -850,7 +823,7 @@ The loader coordinates initial target selection using shared display functions.
 
 The existing AllLabel field enables selection of all available targets without requiring a separate menu action or execution pipeline.
 
-Select-ToolTargets paginates long selections using MAX_MENU_ROWS while preserving the existing target objects and return conventions. The display property may contain additional information such as an application's current update status. Selection returns the original target, not its display string.
+Select-ToolTargets paginates long selections using MAX_MENU_ROWS while preserving the existing target objects and return conventions. Selection returns the original target, not its display string.
 
 Additional target preparation functions are unnecessary when existing commands can provide the required targets directly.
 
@@ -1241,6 +1214,8 @@ Automatic security configuration restoration is not implemented.
 
 ### Windows Update Backups
 
+Windows Update backups exclude Microsoft Store settings. Use **Microsoft Store → Resume Microsoft Store automatic updates** to clear a pause. This enables automatic updates even if a different pause was previously in place.
+
 Windows Update backups contain:
 
 - Registry configuration snapshots.
@@ -1584,8 +1559,8 @@ Runtime testing should include:
 - Failed print queue restoration and recovery.
 - Error handling.
 - Application search, download and installation.
-- Application update policy discovery, status display, individual and ALL selection, enable and disable operations, unchanged policy handling, failure handling and read-back verification.
-- Application update policy persistence after restart and actual automatic Store update behaviour.
+- Microsoft Store pause and resume, registry verification, the expiry displayed in Store Settings and persistence after a restart.
+- Automatic Store update behaviour after a scheduled scan and manual updates tested separately.
 - Target selection and Table and List pagination, including empty, single-page and multi-page results, boundary navigation, ALL selection and cancellation.
 - Function analysis and documentation extraction.
 
@@ -1600,9 +1575,8 @@ Verify profile discovery, folder selection, date filtering, backup integrity, wo
 ## Limitations
 
 - Comprehensive Windows PowerShell 5.1 runtime testing is outstanding; individual source reviews and operation checks are not evidence of complete toolkit reliability.
-- Application Update Management currently controls automatic Microsoft Store updates only for eligible installed packages with a matching policy.
-- A verified DoNotUpdate value does not confirm that Windows will honour that value indefinitely or prevent every kind of update.
-- WinGet and independent application updaters are not controlled by Application Update Management.
+- The Store pause applies across apps. It cannot pin an individual version or control WinGet and independent application updaters.
+- Registry verification confirms the values Windows saved. Windows may shorten or ignore an extended pause.
 - Pagination limits records rather than physical console lines and applies only to target selections and pipeline Table and List output.
 - Outlook Migration Tool requires Classic Outlook for Windows and separate source and destination profiles.
 - Outlook Migration Tool runtime compatibility and migration results remain unverified.

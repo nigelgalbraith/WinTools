@@ -1,4 +1,3 @@
-
 #requires -Version 5.1
 
 # ==================================================
@@ -89,6 +88,61 @@ function Remove-WindowsUpdateOverrides {
 
 
 # ==================================================
+# MICROSOFT STORE UPDATE STATUS
+# ==================================================
+
+function Get-StoreUpdateStatus {
+    param(
+        [Parameter(Mandatory = $true)]
+        [hashtable]$Config
+    )
+    $ErrorActionPreference = 'Stop'
+    $mode = Get-RegistrySnapshot `
+        -Path $Config.StoreDownloadPath `
+        -Properties 'AutoDownload'
+    $expiry = Get-RegistrySnapshot `
+        -Path $Config.StoreStatePath `
+        -Properties 'AutoUpdatePauseEndTime'
+    return [PSCustomObject]@{
+        ConfiguredPauseDate    = $Config.StorePauseDate
+        AutoDownload           = $mode.Value
+        AutoUpdatePauseEndTime = $expiry.Value
+        DownloadType           = $mode.Type
+        EndTimeType            = $expiry.Type
+        EndTimePresent         = $expiry.Present
+    }
+}
+
+
+# ==================================================
+# MICROSOFT STORE UPDATE VERIFICATION
+# ==================================================
+
+function Assert-StoreUpdateStatus {
+    param(
+        [Parameter(Mandatory = $true)]
+        [psobject]$Status,
+        [Parameter(Mandatory = $true)]
+        [int]$ExpectedMode,
+        [string]$ExpectedEnd
+    )
+    if ($Status.DownloadType -ne 'DWord' -or
+        $Status.AutoDownload -ne $ExpectedMode) {
+        throw 'Microsoft Store automatic update registry verification failed.'
+    }
+    if ($PSBoundParameters.ContainsKey('ExpectedEnd')) {
+        if ($Status.EndTimeType -ne 'String' -or
+            $Status.AutoUpdatePauseEndTime -cne $ExpectedEnd) {
+            throw 'Microsoft Store pause date registry verification failed.'
+        }
+    }
+    elseif ($Status.EndTimePresent) {
+        throw 'Microsoft Store pause date removal verification failed.'
+    }
+}
+
+
+# ==================================================
 # CONFIGURATION FUNCTIONS
 # ==================================================
 
@@ -172,6 +226,8 @@ function Assert-WindowsUpdateRestoration {
 Export-ModuleMember -Function @(
     'Get-WindowsUpdateStatus'
     'Remove-WindowsUpdateOverrides'
+    'Get-StoreUpdateStatus'
+    'Assert-StoreUpdateStatus'
     'Get-WindowsUpdateConfiguration'
     'Read-WindowsUpdateBackup'
     'Assert-WindowsUpdateConfiguration'

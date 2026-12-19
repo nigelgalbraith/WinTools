@@ -1,4 +1,3 @@
-
 {
     "general": {
         "backup_location": "%USERPROFILE%\\Desktop",
@@ -6,6 +5,7 @@
         "menu_width": 60,
         "service_timeout": 30,
         "backup_prefix": "WindowsUpdateState",
-        "timestamp_format": "yyyy-MM-dd_HH-mm-ss-fff"
+        "timestamp_format": "yyyy-MM-dd_HH-mm-ss-fff",
+        "store_pause_date": "2050-01-01T00:00:00+13:00"
     }
 }

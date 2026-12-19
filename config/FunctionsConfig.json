@@ -2,7 +2,6 @@
     "general": {
         "menu_width": 60,
         "modules": [
-            "ApplicationUpdatesUtils.psm1",
             "DisplayUtils.psm1",
             "DownloadsUtils.psm1",
             "FileUtils.psm1",

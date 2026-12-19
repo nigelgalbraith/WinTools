@@ -1,4 +1,3 @@
-
 {
     "DESCRIPTION": {
         "general": {
@@ -7,7 +6,8 @@
             "menu_width": "Width of the utility menu. Must be an integer between 40 and 160.",
             "service_timeout": "Service operation timeout in seconds. Must be an integer between 1 and 300.",
             "backup_prefix": "Filename prefix for Windows Update configuration backups. Must be a valid single filesystem name.",
-            "timestamp_format": "Date and time format appended to backup filenames. Permitted characters are y, M, d, H, h, m, s, f, F, underscores and hyphens. Use a valid date and time format with sufficient precision to avoid filename collisions."
+            "timestamp_format": "Date and time format appended to backup filenames. Permitted characters are y, M, d, H, h, m, s, f, F, underscores and hyphens. Use a valid date and time format with sufficient precision to avoid filename collisions.",
+            "store_pause_date": "Microsoft Store automatic application update pause expiry date and time. Must use ISO 8601 format yyyy-MM-ddTHH:mm:sszzz, including the UTC offset. For example, 2050-01-01T00:00:00+13:00. Specify a valid future timestamp. The value is written directly to the AutoUpdatePauseEndTime registry property. Changes require reapplying the pause. Extended pause periods are experimental and may affect automatic security updates for Microsoft Store applications."
         }
     },
     "EXAMPLE": {
@@ -17,7 +17,8 @@
             "menu_width": 60,
             "service_timeout": 30,
             "backup_prefix": "WindowsUpdateState",
-            "timestamp_format": "yyyy-MM-dd_HH-mm-ss-fff"
+            "timestamp_format": "yyyy-MM-dd_HH-mm-ss-fff",
+            "store_pause_date": "2050-01-01T00:00:00+13:00"
         }
     }
 }
