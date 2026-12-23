@@ -1,0 +1,102 @@
+{
+    "DESCRIPTION": {
+        "general": {
+            "menu_width": "Width of the backup utility menu. Valid range is 40 to 160.",
+            "robocopy_options": "Global Robocopy command-line options applied to all folder copy operations.",
+            "jobs": {
+                "<JOB_NAME>": {
+                    "CopyFolders": {
+                        "copyName": "Descriptive name of the folder copy operation.",
+                        "src": "Absolute source directory path. Environment variables are supported.",
+                        "dest": "Absolute destination directory path. Missing directories are created automatically."
+                    },
+                    "CopyFoldersExclude": "List of folder names and file patterns excluded from folder copy operations. Folder names must end with a forward slash. File patterns support wildcards.",
+                    "CopyFiles": {
+                        "copyName": "Descriptive name of the individual file copy operation.",
+                        "src": "Absolute source file path.",
+                        "dest": "Absolute destination file path including the filename."
+                    },
+                    "ZipArchives": {
+                        "zipName": "Descriptive name of the ZIP archive operation.",
+                        "src": "Absolute source directory path to archive recursively.",
+                        "output": "Absolute output ZIP file path. Use {timestamp} to generate a unique timestamped archive."
+                    },
+                    "CheckPath": "Directory path used to determine the current backup destination status."
+                }
+            }
+        },
+        "robocopy_options": {
+            "/E": "Copy all subdirectories including empty directories.",
+            "/S": "Copy subdirectories excluding empty directories.",
+            "/COPY:DAT": "Copy file data, attributes and timestamps.",
+            "/DCOPY:DAT": "Copy directory data, attributes and timestamps.",
+            "/R:2": "Retry failed copies twice.",
+            "/W:2": "Wait two seconds between retries.",
+            "/XJ": "Exclude junction points.",
+            "/XO": "Exclude older source files.",
+            "/XN": "Exclude newer source files.",
+            "/XC": "Exclude changed files with identical timestamps but different sizes.",
+            "/MT:8": "Enable multithreaded copying using eight threads.",
+            "/L": "List files and directories without copying them.",
+            "/NP": "Suppress copy progress percentages."
+        },
+        "notes": {
+            "environment_variables": "Windows environment variables such as %USERPROFILE% are expanded automatically.",
+            "empty_arrays": "Empty CopyFolders, CopyFiles and ZipArchives arrays skip their respective operations.",
+            "exclusions": "Each backup job maintains its own independent exclusion list.",
+            "timestamp": "The {timestamp} placeholder uses the yyyyMMdd_HHmmss format.",
+            "archive_output": "The output ZIP file must be outside the directory being archived.",
+            "execution_order": "Run all tasks executes folder copies, individual file copies and ZIP archive creation in that order.",
+            "restricted_options": "Destructive Robocopy options such as /MIR, /PURGE, /MOV and /MOVE are prohibited."
+        }
+    },
+    "EXAMPLE": {
+        "general": {
+            "menu_width": 60,
+            "robocopy_options": [
+                "/E",
+                "/COPY:DAT",
+                "/DCOPY:DAT",
+                "/R:2",
+                "/W:2",
+                "/XJ"
+            ],
+            "jobs": {
+                "WinTools": {
+                    "CopyFolders": [
+                        {
+                            "copyName": "WinTools",
+                            "src": "%USERPROFILE%\\Documents\\PowerShell\\WinTools",
+                            "dest": "%USERPROFILE%\\Downloads\\CopyTest\\WinPowershellTools"
+                        }
+                    ],
+                    "CopyFoldersExclude": [
+                        ".git/",
+                        ".vs/",
+                        ".vscode/",
+                        "logs/",
+                        "temp/",
+                        "*.log",
+                        "*.tmp",
+                        "*.bak"
+                    ],
+                    "CopyFiles": [
+                        {
+                            "copyName": "ReadMe",
+                            "src": "%USERPROFILE%\\Documents\\README.md",
+                            "dest": "%USERPROFILE%\\Downloads\\CopyTest\\WinPowershellTools\\README.md"
+                        }
+                    ],
+                    "ZipArchives": [
+                        {
+                            "zipName": "WinTools",
+                            "src": "%USERPROFILE%\\Downloads\\CopyTest\\WinPowershellTools",
+                            "output": "%USERPROFILE%\\Downloads\\CopyTest\\WinTools_{timestamp}.zip"
+                        }
+                    ],
+                    "CheckPath": "%USERPROFILE%\\Downloads\\CopyTest\\WinPowershellTools"
+                }
+            }
+        }
+    }
+}

@@ -2,6 +2,7 @@
     "general": {
         "menu_width": 60,
         "modules": [
+            "BackupUtils.psm1",
             "DisplayUtils.psm1",
             "DownloadsUtils.psm1",
             "FileUtils.psm1",

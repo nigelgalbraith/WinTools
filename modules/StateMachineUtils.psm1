@@ -181,6 +181,11 @@ function Read-ToolConfig {
                     }
                 }
             }
+            'Object' {
+                if ($value -isnot [System.Management.Automation.PSCustomObject]) {
+                    throw "general.$key must be a JSON object."
+                }
+            }
             default {
                 throw "Unsupported validation type: $($rule.Type)"
             }
@@ -234,7 +239,6 @@ function Read-ToolConfig {
     }
     return $config
 }
-
 
 # ==================================================
 # PIPELINE EXECUTION
