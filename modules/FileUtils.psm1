@@ -35,18 +35,25 @@ function Assert-SafePath {
         [bool]$AllowMissing = $false
     )
     $current = Get-FullFileSystemPath -Path $Path
-    if (-not (Test-Path -LiteralPath $current -ErrorAction Stop) -and -not $AllowMissing) {
+    if (-not $AllowMissing -and -not (Test-Path -LiteralPath $current -ErrorAction Stop)) {
         throw "Path not found: $current"
     }
     while ($current) {
         if (Test-Path -LiteralPath $current -ErrorAction Stop) {
             $item = Get-Item -LiteralPath $current -Force -ErrorAction Stop
             if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
-                throw "Reparse point detected: $current"
+                $fsutil = Join-Path $env:SystemRoot 'System32\fsutil.exe'
+                $result = @(& $fsutil reparsepoint query $current 2>&1)
+                if ($LASTEXITCODE -ne 0 -or !$result.Count) {
+                    throw "Cannot read reparse tag for $current. $($result -join ' ')"
+                }
+                if ([string]$result[0] -notmatch '\b0x9000[0-9A-F]01A\b') {
+                    throw "Unsupported reparse point: $current ($($result[0]))"
+                }
             }
         }
         $parent = [IO.Path]::GetDirectoryName($current)
-        if (-not $parent -or $parent -eq $current) {
+        if (!$parent -or $parent -eq $current) {
             break
         }
         $current = $parent
