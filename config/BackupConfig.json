@@ -10,12 +10,12 @@
             "/XJ"
         ],
         "jobs": {
-            "PowerShellCloudBackupTool": {
+            "ExampleProject": {
                 "CopyFolders": [
                     {
-                        "copyName": "PowerShellCloudBackupTool",
-                        "src": "%USERPROFILE%\\OneDrive - Computer Help NZ\\Documents\\PowerShell\\PowerShellCloudBackupTool",
-                        "dest": "%USERPROFILE%\\Downloads\\CopyTest\\PowerShellCloudBackupTool"
+                        "copyName": "ProjectFiles",
+                        "src": "C:\\Example\\Project",
+                        "dest": "D:\\Backups\\ExampleProject"
                     }
                 ],
                 "CopyFoldersExclude": [
@@ -23,53 +23,26 @@
                     ".vs/",
                     "logs/",
                     "*.log",
-                    "*.lock"
-                ],
-                "CopyFiles": [],
-                "ZipArchives": [],
-                "CheckPath": "%USERPROFILE%\\Downloads\\CopyTest\\PowerShellCloudBackupTool"
-            },
-            "RobocopyBackupTool": {
-                "CopyFolders": [
-                    {
-                        "copyName": "RobocopyBackupTool",
-                        "src": "%USERPROFILE%\\OneDrive - Computer Help NZ\\Documents\\PowerShell\\RobocopyBackupTool",
-                        "dest": "%USERPROFILE%\\Downloads\\CopyTest\\RobocopyBackupTool"
-                    }
-                ],
-                "CopyFoldersExclude": [
-                    ".git/",
-                    ".vs/",
-                    "logs/",
-                    "*.log",
-                    "*.lock"
-                ],
-                "CopyFiles": [],
-                "ZipArchives": [],
-                "CheckPath": "%USERPROFILE%\\Downloads\\CopyTest\\RobocopyBackupTool"
-            },
-            "WinTools": {
-                "CopyFolders": [
-                    {
-                        "copyName": "WinTools",
-                        "src": "%USERPROFILE%\\OneDrive - Computer Help NZ\\Documents\\PowerShell\\WinTools",
-                        "dest": "%USERPROFILE%\\Downloads\\CopyTest\\WinPowershellTools"
-                    }
-                ],
-                "CopyFoldersExclude": [
-                    ".git/",
-                    ".vs/",
-                    ".vscode/",
-                    "logs/",
-                    "temp/",
-                    "*.log",
+                    "*.lock",
                     "*.tmp",
-                    "*.bak",
-                    "*.lock"
+                    "/config/Settings.json",
+                    "/config/Settings-Template.json"
                 ],
-                "CopyFiles": [],
-                "ZipArchives": [],
-                "CheckPath": "%USERPROFILE%\\Downloads\\CopyTest\\WinPowershellTools"
+                "CopyFiles": [
+                    {
+                        "copyName": "SettingsTemplate",
+                        "src": "C:\\Example\\Project\\config\\Settings-Template.json",
+                        "dest": "D:\\Backups\\ExampleProject\\config\\Settings.json"
+                    }
+                ],
+                "ZipArchives": [
+                    {
+                        "zipName": "ProjectArchive",
+                        "src": "D:\\Backups\\ExampleProject",
+                        "output": "D:\\Archives\\ExampleProject_{timestamp}.zip"
+                    }
+                ],
+                "CheckPath": "D:\\Backups\\ExampleProject"
             }
         }
     }
